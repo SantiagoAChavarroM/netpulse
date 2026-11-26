@@ -1,0 +1,29 @@
+# NetPulse inventory example.
+# Copy it to inventory.yaml and add your own devices.
+#
+# Fields per device:
+#   name:   friendly name (required)
+#   host:   IP address or hostname (required)
+#   ports:  TCP ports to check (optional)
+#   dns:    true to check that the hostname resolves (optional, default true for hostnames)
+
+defaults:
+  timeout_seconds: 2
+  ping_count: 3
+
+devices:
+  - name: google-dns
+    host: 8.8.8.8
+    ports: [53]
+
+  - name: cloudflare-dns
+    host: 1.1.1.1
+    ports: [53, 443]
+
+  - name: github
+    host: github.com
+    ports: [22, 443]
+
+  - name: local-gateway
+    host: 192.168.1.1
+    ports: [80]
