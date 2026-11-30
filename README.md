@@ -55,6 +55,35 @@ Issues:
 The exit code is `1` when at least one device is `DOWN`, `2` when the inventory is invalid,
 and `0` otherwise, so it can be used from cron or a CI pipeline.
 
+### Logs and reports
+
+Every run appends one line per device to `logs/netpulse.log` (rotated at 1 MB, 5 backups).
+`DOWN` devices are logged as `ERROR` and `DEGRADED` ones as `WARNING`, so outages are easy to find:
+
+```
+2026-11-30T16:33:31-0500 INFO device=github host=github.com status=UP ping_ms=92.2 loss=0% dns=ok ports=22:open,443:open
+2026-11-30T16:33:31-0500 ERROR device=local-gateway host=192.168.1.1 status=DOWN ping_ms=- loss=100% dns=n/a ports=80:filtered issues="no reply; port 80 filtered"
+2026-11-30T16:33:31-0500 INFO run finished devices=5 up=3 degraded=0 down=2
+```
+
+To also save the results as files, use `--report`:
+
+```bash
+netpulse -i inventory.yaml --report json csv
+# Report saved: reports/netpulse-20261130-163331.json
+# Report saved: reports/netpulse-20261130-163331.csv
+```
+
+The JSON report has a summary (`up`, `degraded`, `down`) and the full detail of every check;
+the CSV has one row per device, ready for Excel or pandas.
+
+| Option | Default | Description |
+|---|---|---|
+| `-r, --report json csv` | none | Save JSON and/or CSV reports. |
+| `--report-dir` | `reports` | Folder for the reports. |
+| `--log-dir` | `logs` | Folder for `netpulse.log`. |
+| `--no-log` | off | Do not write the log file. |
+
 ### How a device is classified
 
 | Status | Meaning |
@@ -86,7 +115,7 @@ netpulse/
 ## Roadmap
 
 - [x] ICMP, DNS and TCP checks
-- [ ] JSON/CSV reports and structured logs
+- [x] JSON/CSV reports and structured logs
 - [ ] Telegram alerts
 - [ ] cron and Docker examples
 - [ ] Tests and GitHub Actions CI

@@ -8,6 +8,7 @@ import sys
 from . import __version__
 from .checks import DOWN, DeviceResult, check_all
 from .inventory import InventoryError, load_inventory
+from .report import log_results, setup_logging, write_reports
 
 
 def _fmt_ms(value: float | None) -> str:
@@ -46,6 +47,13 @@ def build_parser() -> argparse.ArgumentParser:
         description="Check ICMP reachability, latency, DNS and TCP ports for a device inventory.",
     )
     parser.add_argument("-i", "--inventory", default="inventory.yaml", help="path to the YAML inventory")
+    parser.add_argument(
+        "-r", "--report", nargs="+", choices=["json", "csv"], default=[],
+        help="also save the results as JSON and/or CSV files",
+    )
+    parser.add_argument("--report-dir", default="reports", help="folder for reports (default: reports)")
+    parser.add_argument("--log-dir", default="logs", help="folder for the run log (default: logs)")
+    parser.add_argument("--no-log", action="store_true", help="do not write to the log file")
     parser.add_argument("--version", action="version", version=f"netpulse {__version__}")
     return parser
 
@@ -63,6 +71,13 @@ def main(argv: list[str] | None = None) -> int:
     print(format_table(results))
     print()
     print(format_issues(results))
+
+    if not args.no_log:
+        log_results(results, setup_logging(args.log_dir))
+    if args.report:
+        formats = list(dict.fromkeys(args.report))  # keep order, drop repeats
+        for path in write_reports(results, args.report_dir, formats):
+            print(f"Report saved: {path}")
 
     # Non-zero exit code when something is down, so cron or CI can react to it.
     return 1 if any(r.status == DOWN for r in results) else 0
