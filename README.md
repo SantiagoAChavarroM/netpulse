@@ -101,6 +101,17 @@ the CSV has one row per device, ready for Excel or pandas.
 | `filtered` | No answer before the timeout: usually a firewall dropping packets, or the host is down. |
 | `error` | Other socket errors, such as "no route to host". |
 
+## Running the tests
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+The test suite runs offline: network checks are replaced with prepared results, ping parsing is
+tested against real Linux and macOS outputs, and TCP checks only use `127.0.0.1`. It covers inventory
+validation, ping parsing, the `UP`/`DEGRADED`/`DOWN` rules, JSON/CSV reports, logs and CLI exit codes.
+
 ## Project structure
 
 ```
@@ -118,7 +129,8 @@ netpulse/
 - [x] JSON/CSV reports and structured logs
 - [ ] Telegram alerts
 - [ ] cron and Docker examples
-- [ ] Tests and GitHub Actions CI
+- [x] Tests (pytest)
+- [ ] GitHub Actions CI
 
 ## License
 
