@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from netpulse.alerts.config import CHAT_VAR, LANG_VAR, TOKEN_VAR, AlertError
+
 from netpulse.models import OPEN, DeviceResult, DnsResult, PingResult, PortResult
 
 
@@ -38,3 +40,29 @@ def sample_results():
 def work_in_tmp_dir(tmp_path, monkeypatch):
     # Default paths (logs/, data/netpulse.db...) must never land in the project folder.
     monkeypatch.chdir(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def no_telegram_env(monkeypatch):
+    # Real variables on the machine running the tests must not leak in.
+    for name in (TOKEN_VAR, CHAT_VAR, LANG_VAR):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def env_file(tmp_path):
+    path = tmp_path / ".env"
+    path.write_text("# telegram\nTELEGRAM_BOT_TOKEN='123:abc'\nTELEGRAM_CHAT_ID=42\n")
+    return path
+
+
+class FakeSender:
+    """Stands in for the Telegram client and records what would be sent."""
+
+    def __init__(self, fail=False):
+        self.calls, self.fail = [], fail
+
+    def __call__(self, token, chat_id, text):
+        if self.fail:
+            raise AlertError("network down")
+        self.calls.append((token, chat_id, text))

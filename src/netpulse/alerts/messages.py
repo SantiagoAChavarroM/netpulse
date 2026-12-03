@@ -1,42 +1,18 @@
-"""Telegram alerts, sent only when a device changes status.
+"""Alert texts in English and Spanish, written for people rather than logs.
 
-NetPulse is meant to run every few minutes from cron. Sending the same
-"router is DOWN" message on every run would bury the useful ones, so the
-last known status of each device (and since when) is kept in a small JSON
-state file and an alert goes out only on a change (UP -> DOWN, DOWN -> UP...).
-
-Messages are written for people, not for logs: they explain what failed and
-what to check, in English or Spanish (--alert-lang / NETPULSE_LANG).
-
-Only the standard library is used: no extra dependency for one HTTP call.
+Messages are built from the check data (ping, DNS, ports), not from the log
+text, so each failure can be explained and translated.
 """
 
 from __future__ import annotations
 
-import json
-import os
-import urllib.error
-import urllib.parse
-import urllib.request
-from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 
-from .models import CLOSED, DEGRADED, DOWN, FILTERED, OPEN, UP, DeviceResult
+from ..models import CLOSED, DEGRADED, DOWN, FILTERED, OPEN, UP, DeviceResult
+from .state import Change
 
-TELEGRAM_API = "https://api.telegram.org"
-TOKEN_VAR = "TELEGRAM_BOT_TOKEN"
-CHAT_VAR = "TELEGRAM_CHAT_ID"
-LANG_VAR = "NETPULSE_LANG"
-LANGUAGES = ("en", "es")
 MAX_MESSAGE_CHARS = 4000  # Telegram's limit is 4096
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S%z"  # same as DeviceResult.checked_at
-
-# Which statuses count as a problem for each --alert-on level.
-ALERT_LEVELS = {
-    "down": {DOWN},
-    "degraded": {DOWN, DEGRADED},
-}
 
 ICONS = {UP: "✅", DEGRADED: "⚠️", DOWN: "\U0001f534"}
 
@@ -105,107 +81,6 @@ TEXT = {
     },
 }
 
-
-class AlertError(Exception):
-    """Alerting is misconfigured or Telegram rejected the message."""
-
-
-@dataclass
-class Change:
-    result: DeviceResult
-    previous: str | None  # None the first time a device is seen
-    since: str | None = None  # when the previous status started, if known
-
-
-# ---------------------------------------------------------------- config
-
-def load_env_file(path: str | Path) -> dict[str, str]:
-    """Read KEY=value lines from a .env file (comments and blanks ignored)."""
-    path = Path(path)
-    if not path.is_file():
-        return {}
-    values = {}
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        values[key.strip()] = value.strip().strip("'\"")
-    return values
-
-
-def _setting(name: str, env_file: str | Path) -> str:
-    """Environment variables win over the .env file."""
-    return os.environ.get(name) or load_env_file(env_file).get(name, "")
-
-
-def telegram_config(env_file: str | Path = ".env") -> tuple[str, str]:
-    token, chat_id = _setting(TOKEN_VAR, env_file), _setting(CHAT_VAR, env_file)
-    if not token or not chat_id:
-        raise AlertError(f"set {TOKEN_VAR} and {CHAT_VAR} in {env_file} or in the environment")
-    return token, chat_id
-
-
-def alert_language(env_file: str | Path = ".env", override: str | None = None) -> str:
-    """--alert-lang, then NETPULSE_LANG, then English."""
-    lang = (override or _setting(LANG_VAR, env_file) or "en").lower()
-    return lang if lang in LANGUAGES else "en"
-
-
-# ---------------------------------------------------------------- state
-
-def load_state(path: str | Path) -> dict[str, dict]:
-    """Last known status per device: {"router": {"status": "UP", "since": "..."}}."""
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        devices = data.get("devices", {})
-    except (OSError, ValueError, AttributeError):
-        return {}
-    state = {}
-    for name, value in devices.items():
-        if isinstance(value, str):  # older format: just the status
-            value = {"status": value}
-        if isinstance(value, dict) and "status" in value:
-            state[str(name)] = {"status": str(value["status"]), "since": value.get("since")}
-    return state
-
-
-def next_state(results: list[DeviceResult], previous: dict[str, dict]) -> dict[str, dict]:
-    """Keep "since" while a status lasts; reset it when the status changes."""
-    state = {}
-    for r in results:
-        old = previous.get(r.name)
-        if old and old["status"] == r.status and old.get("since"):
-            state[r.name] = old
-        else:
-            state[r.name] = {"status": r.status, "since": r.checked_at}
-    return state
-
-
-def save_state(path: str | Path, state: dict[str, dict]) -> None:
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"devices": state}, indent=2) + "\n", encoding="utf-8")
-
-
-def find_changes(results: list[DeviceResult], previous: dict[str, dict], level: str = "down") -> list[Change]:
-    """Devices worth an alert: a new problem, or recovery from one.
-
-    A device seen for the first time only alerts if it already has a problem.
-    """
-    problems = ALERT_LEVELS[level]
-    changes = []
-    for r in results:
-        old = previous.get(r.name) or {}
-        before = old.get("status")
-        if before == r.status:
-            continue
-        if r.status in problems or before in problems:
-            changes.append(Change(result=r, previous=before, since=old.get("since")))
-    return changes
-
-
-# ---------------------------------------------------------------- message
 
 def port_label(port: int) -> str:
     service = SERVICES.get(port)
@@ -309,42 +184,3 @@ def format_message(changes: list[Change], lang: str = "en") -> str:
     if len(message) > MAX_MESSAGE_CHARS:
         message = message[: MAX_MESSAGE_CHARS - 20] + "\n... (truncated)"
     return message
-
-
-# ---------------------------------------------------------------- send
-
-def send_telegram(token: str, chat_id: str, text: str, timeout: float = 10.0) -> None:
-    url = f"{TELEGRAM_API}/bot{token}/sendMessage"
-    body = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode()
-    request = urllib.request.Request(url, data=body, method="POST")
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        # Telegram explains the problem in the body (bad token, wrong chat id...).
-        try:
-            detail = json.loads(exc.read().decode("utf-8")).get("description", "")
-        except (ValueError, OSError):
-            detail = ""
-        raise AlertError(f"Telegram answered HTTP {exc.code}: {detail or exc.reason}") from None
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        reason = getattr(exc, "reason", exc)
-        raise AlertError(f"could not reach Telegram: {reason}") from None
-    if not payload.get("ok"):
-        raise AlertError(f"Telegram rejected the message: {payload.get('description', 'unknown error')}")
-
-
-def process_alerts(results: list[DeviceResult], state_path: str | Path, env_file: str | Path = ".env",
-                   level: str = "down", lang: str | None = None, sender=send_telegram) -> list[Change]:
-    """Compare with the last run, send one message for the changes, save the new state.
-
-    The state is only saved after a successful send, so a failed alert is
-    retried on the next run instead of being lost.
-    """
-    previous = load_state(state_path)
-    changes = find_changes(results, previous, level)
-    if changes:
-        token, chat_id = telegram_config(env_file)
-        sender(token, chat_id, format_message(changes, alert_language(env_file, lang)))
-    save_state(state_path, next_state(results, previous))
-    return changes
