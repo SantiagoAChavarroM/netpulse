@@ -1,0 +1,4 @@
+# NetPulse: check the inventory every 5 minutes.
+# Install with:  crontab -e   and paste the line below (change the path).
+# m   h  dom mon dow  command
+*/5   *  *   *   *    /opt/netpulse/deploy/netpulse-cron.sh

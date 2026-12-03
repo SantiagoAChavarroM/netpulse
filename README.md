@@ -122,6 +122,47 @@ alert is retried on the next run; the checks and the exit code are not affected.
 | `--env-file` | `.env` | File with the Telegram settings. |
 | `--state-file` | `logs/netpulse-state.json` | Where the last status of each device is kept. |
 
+## Running on a schedule
+
+### Watch mode
+
+`--interval SECONDS` keeps NetPulse running and repeats the checks (minimum 10 seconds).
+Stop it with `Ctrl+C`.
+
+```bash
+netpulse -i inventory.yaml --alert --interval 300   # every 5 minutes
+```
+
+### cron (Linux)
+
+`deploy/netpulse-cron.sh` runs one check with alerts and a JSON report, using the project's
+virtualenv, and appends the output to `logs/cron.out`. Install it with `crontab -e`:
+
+```
+*/5 * * * * /opt/netpulse/deploy/netpulse-cron.sh
+```
+
+See `deploy/crontab.example`.
+
+### Docker
+
+The image is based on `python:3.13-slim`, adds `ping`, and runs as a non-root user.
+`docker compose` mounts your `inventory.yaml`, `logs/` and `reports/`, reads `.env`
+for Telegram, and restarts the container if it stops:
+
+```bash
+docker compose up -d --build   # checks every 5 minutes in the background
+docker compose logs -f         # follow the output
+docker compose down            # stop (handles SIGTERM cleanly)
+```
+
+One-off check without compose:
+
+```bash
+docker build -t netpulse .
+docker run --rm -v "$PWD/inventory.yaml:/app/inventory.yaml:ro" netpulse -i inventory.yaml
+```
+
 ### How a device is classified
 
 | Status | Meaning |
@@ -157,6 +198,9 @@ validation, ping parsing, the `UP`/`DEGRADED`/`DOWN` rules, JSON/CSV reports, lo
 netpulse/
 ├── netpulse/            # source code
 ├── tests/               # pytest tests
+├── deploy/              # cron script and crontab example
+├── Dockerfile
+├── docker-compose.yml
 ├── inventory.example.yaml
 ├── logs/                # run logs (not committed)
 └── reports/             # JSON/CSV reports (not committed)
@@ -167,7 +211,7 @@ netpulse/
 - [x] ICMP, DNS and TCP checks
 - [x] JSON/CSV reports and structured logs
 - [x] Telegram alerts (only on status changes)
-- [ ] cron and Docker examples
+- [x] Watch mode, cron script and Docker / docker compose
 - [x] Tests (pytest)
 - [ ] GitHub Actions CI
 

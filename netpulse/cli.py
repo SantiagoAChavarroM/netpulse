@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
+import time
 
 from . import __version__
 from .alerts import ALERT_LEVELS, AlertError, process_alerts
@@ -68,19 +70,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--state-file", default="logs/netpulse-state.json",
         help="where the last status of each device is kept (default: logs/netpulse-state.json)",
     )
+    parser.add_argument(
+        "--interval", type=int, metavar="SECONDS",
+        help="keep running and repeat the checks every SECONDS (watch mode, min 10)",
+    )
     parser.add_argument("--version", action="version", version=f"netpulse {__version__}")
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-
-    try:
-        inventory = load_inventory(args.inventory)
-    except InventoryError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
-
+def run_once(args: argparse.Namespace, inventory) -> int:
+    """One full pass: checks, table, log, reports and alerts. Returns the exit code."""
     results = check_all(inventory.devices, inventory.defaults)
     print(format_table(results))
     print()
@@ -103,6 +102,46 @@ def main(argv: list[str] | None = None) -> int:
 
     # Non-zero exit code when something is down, so cron or CI can react to it.
     return 1 if any(r.status == DOWN for r in results) else 0
+
+
+def watch(args: argparse.Namespace, inventory, sleep=time.sleep, max_runs: int | None = None) -> int:
+    """Repeat run_once every --interval seconds until Ctrl+C (or SIGTERM in Docker)."""
+    runs = 0
+    try:
+        while True:
+            print(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} ===", flush=True)
+            run_once(args, inventory)
+            sys.stdout.flush()
+            runs += 1
+            if max_runs is not None and runs >= max_runs:
+                return 0
+            sleep(args.interval)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        return 0
+
+
+def _stop_on_sigterm(signum, frame):
+    # `docker stop` sends SIGTERM: treat it like Ctrl+C for a clean exit.
+    raise KeyboardInterrupt
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.interval is not None and args.interval < 10:
+        print("error: --interval must be at least 10 seconds", file=sys.stderr)
+        return 2
+
+    try:
+        inventory = load_inventory(args.inventory)
+    except InventoryError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.interval is None:
+        return run_once(args, inventory)
+    signal.signal(signal.SIGTERM, _stop_on_sigterm)
+    return watch(args, inventory)
 
 
 if __name__ == "__main__":
