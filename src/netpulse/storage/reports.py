@@ -35,6 +35,7 @@ _LEVELS = {DOWN: logging.ERROR, DEGRADED: logging.WARNING}
 
 # ---------------------------------------------------------------- logs
 
+
 def setup_logging(log_dir: str | Path, max_bytes: int = 1_000_000, backups: int = 5) -> logging.Logger:
     """Send NetPulse logs to a rotating file: logs/netpulse.log, .log.1, ..."""
     log_dir = Path(log_dir)
@@ -47,9 +48,7 @@ def setup_logging(log_dir: str | Path, max_bytes: int = 1_000_000, backups: int 
         logger.removeHandler(handler)
         handler.close()
 
-    handler = RotatingFileHandler(
-        log_dir / LOG_FILE_NAME, maxBytes=max_bytes, backupCount=backups, encoding="utf-8"
-    )
+    handler = RotatingFileHandler(log_dir / LOG_FILE_NAME, maxBytes=max_bytes, backupCount=backups, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%dT%H:%M:%S%z"))
     logger.addHandler(handler)
     return logger
@@ -78,11 +77,13 @@ def log_results(results: list[DeviceResult], logger: logging.Logger | None = Non
         logger.log(_LEVELS.get(r.status, logging.INFO), format_log_line(r))
     down = sum(r.status == DOWN for r in results)
     degraded = sum(r.status == DEGRADED for r in results)
-    logger.info(f"run finished devices={len(results)} up={len(results) - down - degraded} "
-                f"degraded={degraded} down={down}")
+    logger.info(
+        f"run finished devices={len(results)} up={len(results) - down - degraded} degraded={degraded} down={down}"
+    )
 
 
 # ---------------------------------------------------------------- reports
+
 
 def results_to_dict(results: list[DeviceResult], generated_at: str | None = None) -> dict:
     return {
@@ -130,8 +131,9 @@ def write_csv(results: list[DeviceResult], path: str | Path) -> Path:
     return path
 
 
-def write_reports(results: list[DeviceResult], report_dir: str | Path, formats: list[str],
-                  stamp: str | None = None) -> list[Path]:
+def write_reports(
+    results: list[DeviceResult], report_dir: str | Path, formats: list[str], stamp: str | None = None
+) -> list[Path]:
     """Write one file per format, e.g. reports/netpulse-20261130-163000.json."""
     stamp = stamp or time.strftime("%Y%m%d-%H%M%S")
     base = Path(report_dir) / f"netpulse-{stamp}"

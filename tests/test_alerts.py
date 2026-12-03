@@ -1,8 +1,8 @@
 import json
 
 import pytest
-from conftest import FakeSender, make_result
 
+from conftest import FakeSender, make_result
 from netpulse import cli
 from netpulse.alerts import AlertError, process_alerts
 
@@ -31,8 +31,17 @@ def test_cli_alert_failure_is_a_warning(monkeypatch, tmp_path, sample_results, c
     inventory.write_text("devices:\n  - name: router\n    host: 10.0.0.1\n")
     monkeypatch.setattr(cli, "check_all", lambda devices, defaults: sample_results)
 
-    code = cli.main(["-i", str(inventory), "--no-log", "--alert",
-                     "--env-file", str(tmp_path / "missing.env"),
-                     "--state-file", str(tmp_path / "state.json")])
+    code = cli.main(
+        [
+            "-i",
+            str(inventory),
+            "--no-log",
+            "--alert",
+            "--env-file",
+            str(tmp_path / "missing.env"),
+            "--state-file",
+            str(tmp_path / "state.json"),
+        ]
+    )
     assert code == 1  # still reflects the DOWN device
     assert "alert not sent" in capsys.readouterr().err

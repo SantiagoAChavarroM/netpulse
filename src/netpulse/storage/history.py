@@ -63,23 +63,34 @@ def save_results(db_path: str | Path, results: list[DeviceResult], keep_days: in
     rows = []
     run_ts = min(_to_ts(r.checked_at) for r in results)
     for r in results:
-        rows.append((
-            run_ts, _to_ts(r.checked_at), r.checked_at, r.name, r.host, r.status,
-            r.ping.avg_ms, r.ping.packet_loss_pct if r.ping.sent else None,
-            None if r.dns is None else ("ok" if r.dns.resolved else "fail"),
-            " ".join(f"{p.port}:{p.state}" for p in r.ports),
-            "; ".join(r.issues),
-        ))
+        rows.append(
+            (
+                run_ts,
+                _to_ts(r.checked_at),
+                r.checked_at,
+                r.name,
+                r.host,
+                r.status,
+                r.ping.avg_ms,
+                r.ping.packet_loss_pct if r.ping.sent else None,
+                None if r.dns is None else ("ok" if r.dns.resolved else "fail"),
+                " ".join(f"{p.port}:{p.state}" for p in r.ports),
+                "; ".join(r.issues),
+            )
+        )
     with closing(connect(db_path)) as conn, conn:
         conn.executemany(
             "INSERT INTO checks (run_ts, ts, checked_at, name, host, status, ping_ms, loss_pct, dns, ports, issues)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            rows,
+        )
         if keep_days > 0:
             conn.execute("DELETE FROM checks WHERE ts < ?", (run_ts - keep_days * 86400,))
     return len(rows)
 
 
 # ---------------------------------------------------------------- queries
+
 
 def _rows(conn: sqlite3.Connection, since_ts: int) -> list[sqlite3.Row]:
     return conn.execute("SELECT * FROM checks WHERE ts >= ? ORDER BY name, ts", (since_ts,)).fetchall()
@@ -93,10 +104,14 @@ def device_summary(db_path: str | Path, since_ts: int) -> list[dict]:
     with closing(connect(db_path)) as conn:
         latest = conn.execute(
             "SELECT c.* FROM checks c JOIN (SELECT name, MAX(ts) AS ts FROM checks WHERE ts >= ? GROUP BY name) l"
-            " ON c.name = l.name AND c.ts = l.ts ORDER BY c.name", (since_ts,)).fetchall()
+            " ON c.name = l.name AND c.ts = l.ts ORDER BY c.name",
+            (since_ts,),
+        ).fetchall()
         counts = conn.execute(
             "SELECT name, status, COUNT(*) AS n, AVG(ping_ms) AS avg_ms FROM checks WHERE ts >= ?"
-            " GROUP BY name, status", (since_ts,)).fetchall()
+            " GROUP BY name, status",
+            (since_ts,),
+        ).fetchall()
 
     per_device: dict[str, dict] = {}
     for row in counts:
@@ -110,15 +125,23 @@ def device_summary(db_path: str | Path, since_ts: int) -> list[dict]:
         seen.add(row["name"])
         c = per_device.get(row["name"], {})
         total = sum(c.values())
-        devices.append({
-            "name": row["name"], "host": row["host"], "status": row["status"],
-            "checked_at": row["checked_at"], "ts": row["ts"],
-            "ping_ms": row["ping_ms"], "loss_pct": row["loss_pct"], "dns": row["dns"],
-            "ports": row["ports"].split() if row["ports"] else [],
-            "issues": row["issues"].split("; ") if row["issues"] else [],
-            "checks": total, "counts": c,
-            "availability_pct": round(100 * (total - c.get(DOWN, 0)) / total, 1) if total else None,
-        })
+        devices.append(
+            {
+                "name": row["name"],
+                "host": row["host"],
+                "status": row["status"],
+                "checked_at": row["checked_at"],
+                "ts": row["ts"],
+                "ping_ms": row["ping_ms"],
+                "loss_pct": row["loss_pct"],
+                "dns": row["dns"],
+                "ports": row["ports"].split() if row["ports"] else [],
+                "issues": row["issues"].split("; ") if row["issues"] else [],
+                "checks": total,
+                "counts": c,
+                "availability_pct": round(100 * (total - c.get(DOWN, 0)) / total, 1) if total else None,
+            }
+        )
     return devices
 
 
@@ -146,7 +169,9 @@ def timeline(db_path: str | Path, since_ts: int, until_ts: int, buckets: int = 4
         if current is None or _SEVERITY.get(row["status"], 0) > _SEVERITY.get(current, 0):
             slots[i] = row["status"]
     return {
-        "since": since_ts, "until": until_ts, "bucket_seconds": width,
+        "since": since_ts,
+        "until": until_ts,
+        "bucket_seconds": width,
         "devices": [{"name": name, "cells": slots} for name, slots in cells.items()],
     }
 
@@ -160,18 +185,26 @@ def status_events(db_path: str | Path, since_ts: int, limit: int = 50) -> list[d
     with closing(connect(db_path)) as conn:
         before = conn.execute(
             "SELECT c.name, c.status FROM checks c JOIN (SELECT name, MAX(ts) AS ts FROM checks WHERE ts < ?"
-            " GROUP BY name) l ON c.name = l.name AND c.ts = l.ts", (since_ts,)).fetchall()
+            " GROUP BY name) l ON c.name = l.name AND c.ts = l.ts",
+            (since_ts,),
+        ).fetchall()
         rows = _rows(conn, since_ts)
     last = {row["name"]: row["status"] for row in before}
     events = []
     for row in rows:
         previous = last.get(row["name"])
         if previous is not None and previous != row["status"]:
-            events.append({
-                "name": row["name"], "host": row["host"], "from": previous, "to": row["status"],
-                "ts": row["ts"], "checked_at": row["checked_at"],
-                "issues": row["issues"].split("; ") if row["issues"] else [],
-            })
+            events.append(
+                {
+                    "name": row["name"],
+                    "host": row["host"],
+                    "from": previous,
+                    "to": row["status"],
+                    "ts": row["ts"],
+                    "checked_at": row["checked_at"],
+                    "issues": row["issues"].split("; ") if row["issues"] else [],
+                }
+            )
         last[row["name"]] = row["status"]
     events.sort(key=lambda e: e["ts"], reverse=True)
     return events[:limit]

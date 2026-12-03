@@ -44,4 +44,4 @@ def test_ping_timeout_units_per_os():
     # Linux -W is seconds, macOS -W is milliseconds.
     assert build_ping_command("h", 3, 2, system="Linux") == ["ping", "-n", "-c", "3", "-W", "2", "h"]
     assert build_ping_command("h", 3, 2, system="Darwin")[-2] == "2000"
-    assert build_ping_command("h", 1, 0.2, system="Linux")[-2] == "1"   # never 0 seconds
+    assert build_ping_command("h", 1, 0.2, system="Linux")[-2] == "1"  # never 0 seconds

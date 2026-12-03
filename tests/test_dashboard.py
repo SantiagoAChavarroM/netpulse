@@ -1,8 +1,8 @@
 import time
 
 import pytest
-from conftest import make_result
 
+from conftest import make_result
 from netpulse.storage import history
 
 # The dashboard is an optional extra: skip these tests when FastAPI is missing.

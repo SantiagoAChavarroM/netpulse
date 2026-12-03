@@ -3,7 +3,12 @@ import json
 import logging
 
 from netpulse.storage.reports import (
-    CSV_FIELDS, LOGGER_NAME, format_log_line, log_results, setup_logging, write_reports,
+    CSV_FIELDS,
+    LOGGER_NAME,
+    format_log_line,
+    log_results,
+    setup_logging,
+    write_reports,
 )
 
 
@@ -13,7 +18,12 @@ def test_json_report(tmp_path, sample_results):
     data = json.loads(path.read_text())
     assert data["summary"] == {"total": 3, "up": 1, "degraded": 1, "down": 1}
     assert [d["name"] for d in data["devices"]] == ["router", "web", "branch-fw"]
-    assert data["devices"][1]["ports"][1] == {"port": 443, "state": "closed", "latency_ms": None, "error": None}
+    assert data["devices"][1]["ports"][1] == {
+        "port": 443,
+        "state": "closed",
+        "latency_ms": None,
+        "error": None,
+    }
 
 
 def test_csv_report(tmp_path, sample_results):
@@ -45,7 +55,7 @@ def test_log_levels_and_summary(tmp_path, sample_results):
     for handler in logger.handlers:
         handler.flush()
     lines = (tmp_path / "netpulse.log").read_text().splitlines()
-    assert [l.split()[1] for l in lines] == ["INFO", "WARNING", "ERROR", "INFO"]
+    assert [line.split()[1] for line in lines] == ["INFO", "WARNING", "ERROR", "INFO"]
     assert lines[-1].endswith("devices=3 up=1 degraded=1 down=1")
 
 

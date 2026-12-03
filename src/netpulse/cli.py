@@ -10,9 +10,9 @@ import time
 from . import __version__
 from .alerts import ALERT_LEVELS, LANGUAGES, AlertError, process_alerts
 from .checks import check_all
-from .storage.history import save_results
 from .inventory import InventoryError, load_inventory
 from .models import DOWN, DeviceResult
+from .storage.history import save_results
 from .storage.reports import log_results, setup_logging, write_reports
 
 
@@ -24,17 +24,15 @@ def format_table(results: list[DeviceResult]) -> str:
     headers = ["DEVICE", "HOST", "STATUS", "PING", "LOSS", "DNS", "PORTS"]
     rows = []
     for r in results:
-        if r.dns is None:
-            dns = "n/a"
-        else:
-            dns = "ok" if r.dns.resolved else "FAIL"
+        dns = "n/a" if r.dns is None else ("ok" if r.dns.resolved else "FAIL")
         ports = " ".join(f"{p.port}:{p.state}" for p in r.ports) or "-"
         loss = f"{r.ping.packet_loss_pct:g}%" if r.ping.sent else "-"
         rows.append([r.name, r.host, r.status, _fmt_ms(r.ping.avg_ms), loss, dns, ports])
 
-    widths = [max(len(str(x)) for x in col) for col in zip(headers, *rows)]
+    widths = [max(len(str(x)) for x in col) for col in zip(headers, *rows, strict=True)]
+
     def join(cells: list[str]) -> str:
-        return "  ".join(str(c).ljust(w) for c, w in zip(cells, widths)).rstrip()
+        return "  ".join(str(c).ljust(w) for c, w in zip(cells, widths, strict=True)).rstrip()
 
     lines = [join(headers), join(["-" * w for w in widths])]
     lines += [join(row) for row in rows]
@@ -53,36 +51,48 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("-i", "--inventory", default="inventory.yaml", help="path to the YAML inventory")
     parser.add_argument(
-        "-r", "--report", nargs="+", choices=["json", "csv"], default=[],
+        "-r",
+        "--report",
+        nargs="+",
+        choices=["json", "csv"],
+        default=[],
         help="also save the results as JSON and/or CSV files",
     )
     parser.add_argument("--report-dir", default="reports", help="folder for reports (default: reports)")
     parser.add_argument("--log-dir", default="logs", help="folder for the run log (default: logs)")
     parser.add_argument("--no-log", action="store_true", help="do not write to the log file")
     parser.add_argument(
-        "--db", default="data/netpulse.db",
+        "--db",
+        default="data/netpulse.db",
         help="SQLite history used by the dashboard (default: data/netpulse.db)",
     )
     parser.add_argument("--no-db", action="store_true", help="do not save the results in the history")
     parser.add_argument(
-        "--alert", action="store_true",
+        "--alert",
+        action="store_true",
         help="send a Telegram message when a device changes status (needs .env)",
     )
     parser.add_argument(
-        "--alert-on", choices=list(ALERT_LEVELS), default="down",
+        "--alert-on",
+        choices=list(ALERT_LEVELS),
+        default="down",
         help="statuses that trigger an alert: down (default) or degraded (down + degraded)",
     )
     parser.add_argument(
-        "--alert-lang", choices=LANGUAGES,
+        "--alert-lang",
+        choices=LANGUAGES,
         help="language of the Telegram messages (default: NETPULSE_LANG or en)",
     )
     parser.add_argument("--env-file", default=".env", help="file with the Telegram settings (default: .env)")
     parser.add_argument(
-        "--state-file", default="logs/netpulse-state.json",
+        "--state-file",
+        default="logs/netpulse-state.json",
         help="where the last status of each device is kept (default: logs/netpulse-state.json)",
     )
     parser.add_argument(
-        "--interval", type=int, metavar="SECONDS",
+        "--interval",
+        type=int,
+        metavar="SECONDS",
         help="keep running and repeat the checks every SECONDS (watch mode, min 10)",
     )
     parser.add_argument("--version", action="version", version=f"netpulse {__version__}")

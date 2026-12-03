@@ -18,10 +18,29 @@ ICONS = {UP: "✅", DEGRADED: "⚠️", DOWN: "\U0001f534"}
 
 # Well-known ports, so a message says "443 (HTTPS)" instead of just "443".
 SERVICES = {
-    21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP", 110: "POP3",
-    123: "NTP", 143: "IMAP", 161: "SNMP", 179: "BGP", 389: "LDAP", 443: "HTTPS",
-    445: "SMB", 830: "NETCONF", 993: "IMAPS", 1433: "SQL Server", 3306: "MySQL",
-    3389: "RDP", 5432: "PostgreSQL", 6379: "Redis", 8080: "HTTP-alt", 8443: "HTTPS-alt",
+    21: "FTP",
+    22: "SSH",
+    23: "Telnet",
+    25: "SMTP",
+    53: "DNS",
+    80: "HTTP",
+    110: "POP3",
+    123: "NTP",
+    143: "IMAP",
+    161: "SNMP",
+    179: "BGP",
+    389: "LDAP",
+    443: "HTTPS",
+    445: "SMB",
+    830: "NETCONF",
+    993: "IMAPS",
+    1433: "SQL Server",
+    3306: "MySQL",
+    3389: "RDP",
+    5432: "PostgreSQL",
+    6379: "Redis",
+    8080: "HTTP-alt",
+    8443: "HTTPS-alt",
 }
 
 TEXT = {
@@ -48,13 +67,19 @@ TEXT = {
             DEGRADED: "The device answers, but something is not working as it should.",
         },
         "checked": "Checked: {when}",
-        "minutes": "{n} min", "hours": "{h} h {m} min", "days": "{d} d {h} h",
+        "minutes": "{n} min",
+        "hours": "{h} h {m} min",
+        "days": "{d} d {h} h",
         "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
         "date": "{month} {day}, {year}, {time}",
     },
     "es": {
         "status": {UP: "funcionando", DEGRADED: "con problemas", DOWN: "caído"},
-        "title_one": {UP: "{name} volvió a funcionar", DEGRADED: "{name} tiene problemas", DOWN: "{name} está caído"},
+        "title_one": {
+            UP: "{name} volvió a funcionar",
+            DEGRADED: "{name} tiene problemas",
+            DOWN: "{name} está caído",
+        },
         "title_many": "NetPulse: {n} equipos cambiaron de estado",
         "summary": {UP: "{n} recuperado(s)", DEGRADED: "{n} con problemas", DOWN: "{n} caído(s)"},
         "now": "Ahora: {status}",
@@ -75,7 +100,9 @@ TEXT = {
             DEGRADED: "El equipo responde, pero algo no funciona del todo.",
         },
         "checked": "Revisado: {when}",
-        "minutes": "{n} min", "hours": "{h} h {m} min", "days": "{d} d {h} h",
+        "minutes": "{n} min",
+        "hours": "{h} h {m} min",
+        "days": "{d} d {h} h",
         "months": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
         "date": "{day} {month} {year}, {time}",
     },
@@ -131,8 +158,9 @@ def format_when(value: str, lang: str = "en") -> str:
     if moment is None:
         return value
     t = TEXT[lang]
-    return t["date"].format(day=moment.day, month=t["months"][moment.month - 1],
-                            year=moment.year, time=moment.strftime("%H:%M"))
+    return t["date"].format(
+        day=moment.day, month=t["months"][moment.month - 1], year=moment.year, time=moment.strftime("%H:%M")
+    )
 
 
 def _device_block(change: Change, lang: str, with_title: bool) -> list[str]:
@@ -178,7 +206,7 @@ def format_message(changes: list[Change], lang: str = "en") -> str:
             lines.append("")
             lines += _device_block(change, lang, with_title=True)
     lines.append("")
-    lines.append(f"\U0001f550 " + t["checked"].format(when=format_when(changes[0].result.checked_at, lang)))
+    lines.append("\U0001f550 " + t["checked"].format(when=format_when(changes[0].result.checked_at, lang)))
 
     message = "\n".join(lines)
     if len(message) > MAX_MESSAGE_CHARS:

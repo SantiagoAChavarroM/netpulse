@@ -4,19 +4,21 @@ from netpulse.inventory import InventoryError, load_inventory, parse_inventory
 
 
 def test_valid_inventory_with_defaults():
-    inv = parse_inventory({
-        "defaults": {"timeout_seconds": 1, "ping_count": 2},
-        "devices": [
-            {"name": "gw", "host": "192.168.1.1", "ports": [22, 443]},
-            {"name": "site", "host": "example.com"},
-        ],
-    })
+    inv = parse_inventory(
+        {
+            "defaults": {"timeout_seconds": 1, "ping_count": 2},
+            "devices": [
+                {"name": "gw", "host": "192.168.1.1", "ports": [22, 443]},
+                {"name": "site", "host": "example.com"},
+            ],
+        }
+    )
     assert inv.defaults.timeout_seconds == 1.0
     assert inv.defaults.ping_count == 2
     gw, site = inv.devices
     assert gw.ports == (22, 443)
-    assert gw.check_dns is False      # IP address: no DNS check by default
-    assert site.check_dns is True     # hostname: DNS is checked
+    assert gw.check_dns is False  # IP address: no DNS check by default
+    assert site.check_dns is True  # hostname: DNS is checked
     assert site.ports == ()
 
 
@@ -25,17 +27,20 @@ def test_dns_can_be_forced_off_for_hostnames():
     assert inv.devices[0].check_dns is False
 
 
-@pytest.mark.parametrize("devices, message", [
-    ([], "non-empty"),
-    ([{"host": "1.1.1.1"}], "missing a 'name'"),
-    ([{"name": "a"}], "missing a 'host'"),
-    ([{"name": "a", "host": "1.1.1.1", "ports": [70000]}], "out of range"),
-    ([{"name": "a", "host": "1.1.1.1", "ports": ["ssh"]}], "must be an integer"),
-    ([{"name": "a", "host": "1.1.1.1", "ports": [True]}], "must be an integer"),
-    ([{"name": "a", "host": "1.1.1.1", "ports": 22}], "must be a list"),
-    ([{"name": "a", "host": "1.1.1.1"}, {"name": "a", "host": "8.8.8.8"}], "Duplicate"),
-    (["not-a-mapping"], "must be a mapping"),
-])
+@pytest.mark.parametrize(
+    "devices, message",
+    [
+        ([], "non-empty"),
+        ([{"host": "1.1.1.1"}], "missing a 'name'"),
+        ([{"name": "a"}], "missing a 'host'"),
+        ([{"name": "a", "host": "1.1.1.1", "ports": [70000]}], "out of range"),
+        ([{"name": "a", "host": "1.1.1.1", "ports": ["ssh"]}], "must be an integer"),
+        ([{"name": "a", "host": "1.1.1.1", "ports": [True]}], "must be an integer"),
+        ([{"name": "a", "host": "1.1.1.1", "ports": 22}], "must be a list"),
+        ([{"name": "a", "host": "1.1.1.1"}, {"name": "a", "host": "8.8.8.8"}], "Duplicate"),
+        (["not-a-mapping"], "must be a mapping"),
+    ],
+)
 def test_invalid_devices_are_rejected(devices, message):
     with pytest.raises(InventoryError, match=message):
         parse_inventory({"devices": devices})

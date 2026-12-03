@@ -1,5 +1,4 @@
 from conftest import make_result
-
 from netpulse.alerts.state import find_changes, load_state, next_state
 
 

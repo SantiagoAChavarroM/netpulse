@@ -20,7 +20,7 @@ def check_tcp_port(host: str, port: int, timeout_seconds: float = 2.0) -> PortRe
         return PortResult(port=port, state=CLOSED, error="connection refused")
 
     # Silence means a firewall dropped the packets, or the host is down.
-    except (socket.timeout, TimeoutError):
+    except TimeoutError:
         return PortResult(port=port, state=FILTERED, error=f"no answer after {timeout_seconds}s")
 
     except OSError as exc:

@@ -1,9 +1,9 @@
 """Telegram alerts, sent only when a device changes status.
 
-    config.py    credentials and language
-    state.py     last known status of each device
-    messages.py  texts in English and Spanish
-    telegram.py  Bot API client
+config.py    credentials and language
+state.py     last known status of each device
+messages.py  texts in English and Spanish
+telegram.py  Bot API client
 """
 
 from __future__ import annotations
@@ -19,8 +19,14 @@ from .telegram import send_telegram
 __all__ = ["ALERT_LEVELS", "LANGUAGES", "AlertError", "Change", "alert_language", "process_alerts"]
 
 
-def process_alerts(results: list[DeviceResult], state_path: str | Path, env_file: str | Path = ".env",
-                   level: str = "down", lang: str | None = None, sender=send_telegram) -> list[Change]:
+def process_alerts(
+    results: list[DeviceResult],
+    state_path: str | Path,
+    env_file: str | Path = ".env",
+    level: str = "down",
+    lang: str | None = None,
+    sender=send_telegram,
+) -> list[Change]:
     """Compare with the last run, send one message for the changes, save the new state.
 
     The state is only saved after a successful send, so a failed alert is

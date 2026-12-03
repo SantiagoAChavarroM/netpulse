@@ -35,8 +35,21 @@ def test_exit_2_on_invalid_inventory(tmp_path, capsys):
 
 def test_reports_and_no_log(monkeypatch, tmp_path, inventory, sample_results, capsys):
     reports, logs = tmp_path / "reports", tmp_path / "logs"
-    run(monkeypatch, sample_results, "-i", str(inventory), "-r", "json", "csv", "json",
-        "--report-dir", str(reports), "--log-dir", str(logs), "--no-log")
+    run(
+        monkeypatch,
+        sample_results,
+        "-i",
+        str(inventory),
+        "-r",
+        "json",
+        "csv",
+        "json",
+        "--report-dir",
+        str(reports),
+        "--log-dir",
+        str(logs),
+        "--no-log",
+    )
     assert sorted(p.suffix for p in reports.iterdir()) == [".csv", ".json"]
     assert not logs.exists()
     assert capsys.readouterr().out.count("Report saved:") == 2

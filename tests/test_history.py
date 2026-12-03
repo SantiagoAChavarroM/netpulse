@@ -1,8 +1,6 @@
-import time
-
 import pytest
-from conftest import make_result
 
+from conftest import make_result
 from netpulse import cli
 from netpulse.storage import history
 
@@ -22,8 +20,16 @@ def db(tmp_path):
     # router: UP, DOWN, DOWN, UP  |  web: DEGRADED all the time
     for minute, status in [(0, "UP"), (5, "DOWN"), (10, "DOWN"), (15, "UP")]:
         router = at(make_result(status=status, reachable=status == "UP"), minute)
-        web = at(make_result(name="web", host="example.com", status="DEGRADED",
-                             ports=((443, "closed"),), issues=["port 443 closed"]), minute)
+        web = at(
+            make_result(
+                name="web",
+                host="example.com",
+                status="DEGRADED",
+                ports=((443, "closed"),),
+                issues=["port 443 closed"],
+            ),
+            minute,
+        )
         history.save_results(path, [router, web], keep_days=0)
     return path
 
@@ -37,7 +43,7 @@ def test_summary_has_latest_status_and_availability(db):
     assert devices["router"]["status"] == "UP"
     assert devices["router"]["checks"] == 4
     assert devices["router"]["availability_pct"] == 50.0  # 2 of 4 checks were DOWN
-    assert devices["web"]["availability_pct"] == 100.0    # DEGRADED still answers
+    assert devices["web"]["availability_pct"] == 100.0  # DEGRADED still answers
     assert devices["web"]["ports"] == ["443:closed"]
     assert devices["web"]["issues"] == ["port 443 closed"]
 
@@ -49,7 +55,10 @@ def test_latency_series_has_gaps_when_down(db):
 
 def test_events_are_status_changes_newest_first(db):
     events = history.status_events(db, ts(0))
-    assert [(e["name"], e["from"], e["to"]) for e in events] == [("router", "DOWN", "UP"), ("router", "UP", "DOWN")]
+    assert [(e["name"], e["from"], e["to"]) for e in events] == [
+        ("router", "DOWN", "UP"),
+        ("router", "UP", "DOWN"),
+    ]
 
 
 def test_events_use_the_check_before_the_range(db):
