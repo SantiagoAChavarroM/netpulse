@@ -27,3 +27,8 @@ devices:
   - name: local-gateway
     host: 192.168.1.1
     ports: [80]
+
+  # Ping answers but port 8080 does not: an example of the DEGRADED status.
+  - name: github-web-8080
+    host: github.com
+    ports: [443, 8080]

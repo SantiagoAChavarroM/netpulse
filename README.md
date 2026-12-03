@@ -88,7 +88,7 @@ the CSV has one row per device, ready for Excel or pandas.
 
 With `--alert`, NetPulse sends a Telegram message **only when a device changes status**
 (for example `UP -> DOWN`, or `DOWN -> UP` when it recovers). The last status of each device is
-kept in `logs/netpulse-state.json`, so running it every few minutes from cron does not repeat
+kept in `logs/netpulse-state.json` (with the time each status started), so running it every few minutes from cron does not repeat
 the same alert on every run.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and copy its token.
@@ -101,14 +101,31 @@ netpulse -i inventory.yaml --alert                    # alert on DOWN devices
 netpulse -i inventory.yaml --alert --alert-on degraded  # also alert on DEGRADED
 ```
 
-Example message:
+Messages are written for people: they say what changed, explain each failure in plain
+language (with the service name of well-known ports) and, on recovery, how long the device was down.
+They can be in English or Spanish (`--alert-lang es` or `NETPULSE_LANG=es` in `.env`).
 
 ```
-NetPulse alert
-🔴 local-gateway (192.168.1.1): UP -> DOWN
-   - no reply
-   - port 80 filtered
-Checked at 2026-12-02T23:40:12-0500
+🔴 local-gateway is down
+📍 192.168.1.1
+
+Now: down (before: working)
+What is happening:
+• It does not answer ping.
+• Port 80 (HTTP): no answer. A firewall may be blocking it, or the device is off.
+👉 Check that the device is on, connected to the network and that the address is right.
+
+🕐 Checked: Dec 3, 2026, 01:14
+```
+
+```
+✅ google-dns volvió a funcionar
+📍 8.8.8.8
+
+Ahora: funcionando (antes: caído)
+Estuvo caído durante 25 min.
+
+🕐 Revisado: 3 dic 2026, 01:13
 ```
 
 If Telegram cannot be reached, NetPulse prints a warning and keeps the previous state, so the
@@ -119,6 +136,7 @@ alert is retried on the next run; the checks and the exit code are not affected.
 |---|---|---|
 | `--alert` | off | Send Telegram alerts on status changes. |
 | `--alert-on down\|degraded` | `down` | `degraded` also alerts on `DEGRADED` devices. |
+| `--alert-lang en\|es` | `NETPULSE_LANG` or `en` | Language of the messages. |
 | `--env-file` | `.env` | File with the Telegram settings. |
 | `--state-file` | `logs/netpulse-state.json` | Where the last status of each device is kept. |
 

@@ -8,7 +8,7 @@ import sys
 import time
 
 from . import __version__
-from .alerts import ALERT_LEVELS, AlertError, process_alerts
+from .alerts import ALERT_LEVELS, LANGUAGES, AlertError, process_alerts
 from .checks import DOWN, DeviceResult, check_all
 from .inventory import InventoryError, load_inventory
 from .report import log_results, setup_logging, write_reports
@@ -65,6 +65,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--alert-on", choices=list(ALERT_LEVELS), default="down",
         help="statuses that trigger an alert: down (default) or degraded (down + degraded)",
     )
+    parser.add_argument(
+        "--alert-lang", choices=LANGUAGES,
+        help="language of the Telegram messages (default: NETPULSE_LANG or en)",
+    )
     parser.add_argument("--env-file", default=".env", help="file with the Telegram settings (default: .env)")
     parser.add_argument(
         "--state-file", default="logs/netpulse-state.json",
@@ -94,7 +98,7 @@ def run_once(args: argparse.Namespace, inventory) -> int:
     if args.alert:
         # A failed alert must not hide the check results or change the exit code.
         try:
-            changes = process_alerts(results, args.state_file, args.env_file, args.alert_on)
+            changes = process_alerts(results, args.state_file, args.env_file, args.alert_on, args.alert_lang)
         except AlertError as exc:
             print(f"warning: alert not sent: {exc}", file=sys.stderr)
         else:
