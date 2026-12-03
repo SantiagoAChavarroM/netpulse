@@ -297,7 +297,9 @@ const STATUS_VAR = { UP: "--good", DEGRADED: "--warning", DOWN: "--critical" };
 const SVG_NS = "http://www.w3.org/2000/svg";
 const REFRESH_MS = 30000;
 
-let t = TEXT.en, lang = "en", range = localStorage.getItem("netpulse-range") || "24h";
+// A ?range=1h link wins over the last range chosen on this browser.
+let t = TEXT.en, lang = "en";
+let range = new URLSearchParams(location.search).get("range") || localStorage.getItem("netpulse-range") || "24h";
 let lastData = null;
 
 // ------------------------------------------------------------------ helpers

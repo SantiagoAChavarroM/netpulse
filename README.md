@@ -14,7 +14,15 @@ small web dashboard. When a device goes down or comes back, it can send a Telegr
 
 It runs on Linux and macOS, as a one-off command, from cron, in watch mode or with Docker Compose.
 
-![NetPulse dashboard](docs/images/dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img alt="NetPulse dashboard: device table, status timeline, latency chart and status changes" src="docs/images/dashboard-light.png">
+</picture>
+
+The screenshot comes from a demo run against public servers (Google, Cloudflare and Quad9 DNS,
+GitHub, example.com) and `192.0.2.10`, an address reserved for documentation that never answers.
+During the run, an extra port was added to `example-web` for a few minutes to show a real
+status change.
 
 ## Why
 
