@@ -1,5 +1,9 @@
 # NetPulse
 
+[![CI](https://github.com/SantiagoAChavarroM/netpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/SantiagoAChavarroM/netpulse/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 NetPulse is a command-line network diagnostics monitor written in Python.
 It reads a device inventory (YAML) and, for every device, checks:
 
@@ -7,10 +11,9 @@ It reads a device inventory (YAML) and, for every device, checks:
 - **DNS resolution** for hostnames.
 - **Open TCP ports** (for example 22, 53, 80, 443).
 
-Results are written to structured logs and to JSON/CSV reports, and it can send a
-Telegram alert when a device goes down. It is designed to run on Linux on a schedule (cron).
-
-> Status: work in progress.
+Results are written to structured logs, JSON/CSV reports and a SQLite history with a web
+dashboard, and it can send a Telegram alert when a device goes down or comes back.
+It runs on Linux or macOS, from cron, in watch mode or with Docker Compose.
 
 ## Why
 
@@ -252,6 +255,7 @@ netpulse/
 ├── netpulse/            # source code (static/ holds the dashboard page)
 ├── tests/               # pytest tests
 ├── deploy/              # cron script and crontab example
+├── .github/workflows/   # CI: tests and Docker build
 ├── Dockerfile
 ├── docker-compose.yml
 ├── inventory.example.yaml
@@ -268,7 +272,7 @@ netpulse/
 - [x] Watch mode, cron script and Docker / docker compose
 - [x] Tests (pytest)
 - [x] SQLite history, REST API and web dashboard
-- [ ] GitHub Actions CI
+- [x] GitHub Actions CI (tests on Python 3.10–3.13 and Docker build)
 
 ## License
 
