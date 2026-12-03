@@ -41,7 +41,7 @@ see when a problem started and what exactly failed.
 - Telegram alerts sent only when a status changes, in English or Spanish.
 - SQLite history, REST API (FastAPI) and a web dashboard.
 - Docker image (non-root) and a Compose file that runs the monitor and the dashboard.
-- 77 offline tests with pytest and GitHub Actions CI on Python 3.10 to 3.13.
+- 80 offline tests with pytest, ruff for style, and GitHub Actions CI on Python 3.10 to 3.13.
 
 ## Quick start
 
@@ -257,22 +257,37 @@ Telegram API is mocked. GitHub Actions runs them on Python 3.10 to 3.13 and buil
 
 ```
 netpulse/
-├── netpulse/
-│   ├── checks.py        # ICMP, DNS and TCP checks, status rules
-│   ├── inventory.py     # YAML loading and validation
-│   ├── cli.py           # command line, watch mode
-│   ├── report.py        # log and JSON/CSV reports
-│   ├── alerts.py        # Telegram alerts
-│   ├── history.py       # SQLite history and queries
-│   ├── dashboard.py     # FastAPI app
-│   └── static/          # dashboard page
-├── tests/
-├── deploy/              # cron script
-├── .github/workflows/   # CI
+├── src/netpulse/
+│   ├── cli.py              # command line and watch mode
+│   ├── inventory.py        # YAML inventory loading and validation
+│   ├── models.py           # result types and status names
+│   ├── checks/             # one module per protocol
+│   │   ├── icmp.py         #   ping, latency and packet loss
+│   │   ├── dns.py          #   name resolution with a timeout
+│   │   ├── tcp.py          #   open, closed or filtered ports
+│   │   └── status.py       #   UP / DEGRADED / DOWN rules
+│   ├── alerts/
+│   │   ├── config.py       #   Telegram credentials and language
+│   │   ├── state.py        #   last known status of each device
+│   │   ├── messages.py     #   texts in English and Spanish
+│   │   └── telegram.py     #   Bot API client
+│   ├── storage/
+│   │   ├── reports.py      #   rotating log, JSON and CSV reports
+│   │   └── history.py      #   SQLite history and queries
+│   └── dashboard/
+│       ├── app.py          #   FastAPI app and REST API
+│       └── static/         #   dashboard page
+├── tests/                  # one test file per module, no network needed
+├── deploy/                 # cron script
+├── docs/images/            # screenshots
+├── .github/workflows/      # CI: lint, tests and Docker build
 ├── Dockerfile
 ├── docker-compose.yml
 └── inventory.example.yaml
 ```
+
+The code is checked with [ruff](https://docs.astral.sh/ruff/) (`ruff check .` and `ruff format --check .`),
+which also runs in CI.
 
 ## License
 
