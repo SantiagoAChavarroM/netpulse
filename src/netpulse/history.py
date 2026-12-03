@@ -12,7 +12,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from .checks import DEGRADED, DOWN, UP, DeviceResult
+from .models import DEGRADED, DOWN, UP, DeviceResult
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S%z"
 DEFAULT_KEEP_DAYS = 30

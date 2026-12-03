@@ -10,7 +10,7 @@ from dataclasses import asdict
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from .checks import DEGRADED, DOWN, DeviceResult
+from .models import DEGRADED, DOWN, DeviceResult
 
 LOGGER_NAME = "netpulse"
 LOG_FILE_NAME = "netpulse.log"

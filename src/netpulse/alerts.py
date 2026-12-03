@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .checks import CLOSED, DEGRADED, DOWN, FILTERED, OPEN, UP, DeviceResult
+from .models import CLOSED, DEGRADED, DOWN, FILTERED, OPEN, UP, DeviceResult
 
 TELEGRAM_API = "https://api.telegram.org"
 TOKEN_VAR = "TELEGRAM_BOT_TOKEN"

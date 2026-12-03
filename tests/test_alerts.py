@@ -5,7 +5,7 @@ import urllib.error
 import pytest
 
 from netpulse import alerts, cli
-from netpulse.checks import DnsResult
+from netpulse.models import DnsResult
 from netpulse.alerts import AlertError, Change, find_changes, format_message, process_alerts
 
 from conftest import make_result

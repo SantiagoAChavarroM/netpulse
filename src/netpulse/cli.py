@@ -9,9 +9,10 @@ import time
 
 from . import __version__
 from .alerts import ALERT_LEVELS, LANGUAGES, AlertError, process_alerts
-from .checks import DOWN, DeviceResult, check_all
+from .checks import check_all
 from .history import save_results
 from .inventory import InventoryError, load_inventory
+from .models import DOWN, DeviceResult
 from .report import log_results, setup_logging, write_reports
 
 

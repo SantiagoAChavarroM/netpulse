@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from netpulse.checks import OPEN, DeviceResult, DnsResult, PingResult, PortResult
+from netpulse.models import OPEN, DeviceResult, DnsResult, PingResult, PortResult
 
 
 def make_result(name="router", host="10.0.0.1", status="UP", reachable=True, avg_ms=5.0,

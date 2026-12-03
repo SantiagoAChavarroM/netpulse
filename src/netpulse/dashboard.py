@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover - shown only without the extra installed
 
 from . import __version__
 from .alerts import LANGUAGES, alert_language
-from .checks import DEGRADED, DOWN, UP
+from .models import DEGRADED, DOWN, UP
 from .history import device_summary, latency_series, status_events, timeline
 
 STATIC_DIR = Path(__file__).parent / "static"
