@@ -1,5 +1,8 @@
 # NetPulse
 
+**Author:** Santiago Alejandro Chavarro Murillo  
+**GitHub:** [SantiagoAChavarroM](https://github.com/SantiagoAChavarroM)
+
 [![CI](https://github.com/SantiagoAChavarroM/netpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/SantiagoAChavarroM/netpulse/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -262,11 +265,6 @@ netpulse/
 ├── docker-compose.yml
 └── inventory.example.yaml
 ```
-
-## Author
-
-**Santiago Alejandro Chavarro Murillo**  
-GitHub: [SantiagoAChavarroM](https://github.com/SantiagoAChavarroM)
 
 ## License
 
