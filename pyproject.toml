@@ -21,7 +21,7 @@ netpulse = "netpulse.cli:main"
 netpulse-dashboard = "netpulse.dashboard:main"
 
 [tool.setuptools.packages.find]
-include = ["netpulse*"]
+where = ["src"]
 
 [tool.setuptools.package-data]
 netpulse = ["static/*"]

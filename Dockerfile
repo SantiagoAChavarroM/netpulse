@@ -7,7 +7,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
-COPY netpulse ./netpulse
+COPY src ./src
 RUN pip install --no-cache-dir ".[dashboard]"
 
 # Run as a normal user, not root.
