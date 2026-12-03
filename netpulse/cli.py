@@ -6,6 +6,7 @@ import argparse
 import sys
 
 from . import __version__
+from .alerts import ALERT_LEVELS, AlertError, process_alerts
 from .checks import DOWN, DeviceResult, check_all
 from .inventory import InventoryError, load_inventory
 from .report import log_results, setup_logging, write_reports
@@ -54,6 +55,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--report-dir", default="reports", help="folder for reports (default: reports)")
     parser.add_argument("--log-dir", default="logs", help="folder for the run log (default: logs)")
     parser.add_argument("--no-log", action="store_true", help="do not write to the log file")
+    parser.add_argument(
+        "--alert", action="store_true",
+        help="send a Telegram message when a device changes status (needs .env)",
+    )
+    parser.add_argument(
+        "--alert-on", choices=list(ALERT_LEVELS), default="down",
+        help="statuses that trigger an alert: down (default) or degraded (down + degraded)",
+    )
+    parser.add_argument("--env-file", default=".env", help="file with the Telegram settings (default: .env)")
+    parser.add_argument(
+        "--state-file", default="logs/netpulse-state.json",
+        help="where the last status of each device is kept (default: logs/netpulse-state.json)",
+    )
     parser.add_argument("--version", action="version", version=f"netpulse {__version__}")
     return parser
 
@@ -78,6 +92,14 @@ def main(argv: list[str] | None = None) -> int:
         formats = list(dict.fromkeys(args.report))  # keep order, drop repeats
         for path in write_reports(results, args.report_dir, formats):
             print(f"Report saved: {path}")
+    if args.alert:
+        # A failed alert must not hide the check results or change the exit code.
+        try:
+            changes = process_alerts(results, args.state_file, args.env_file, args.alert_on)
+        except AlertError as exc:
+            print(f"warning: alert not sent: {exc}", file=sys.stderr)
+        else:
+            print(f"Alert sent: {len(changes)} status change(s)." if changes else "No status changes: no alert sent.")
 
     # Non-zero exit code when something is down, so cron or CI can react to it.
     return 1 if any(r.status == DOWN for r in results) else 0

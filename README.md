@@ -84,6 +84,44 @@ the CSV has one row per device, ready for Excel or pandas.
 | `--log-dir` | `logs` | Folder for `netpulse.log`. |
 | `--no-log` | off | Do not write the log file. |
 
+### Telegram alerts
+
+With `--alert`, NetPulse sends a Telegram message **only when a device changes status**
+(for example `UP -> DOWN`, or `DOWN -> UP` when it recovers). The last status of each device is
+kept in `logs/netpulse-state.json`, so running it every few minutes from cron does not repeat
+the same alert on every run.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and copy its token.
+2. Send any message to your bot, then open
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `message.chat.id`.
+3. Copy `.env.example` to `.env` and fill in both values (`.env` is never committed).
+
+```bash
+netpulse -i inventory.yaml --alert                    # alert on DOWN devices
+netpulse -i inventory.yaml --alert --alert-on degraded  # also alert on DEGRADED
+```
+
+Example message:
+
+```
+NetPulse alert
+🔴 local-gateway (192.168.1.1): UP -> DOWN
+   - no reply
+   - port 80 filtered
+Checked at 2026-12-02T23:40:12-0500
+```
+
+If Telegram cannot be reached, NetPulse prints a warning and keeps the previous state, so the
+alert is retried on the next run; the checks and the exit code are not affected.
+`TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` can also be set as environment variables.
+
+| Option | Default | Description |
+|---|---|---|
+| `--alert` | off | Send Telegram alerts on status changes. |
+| `--alert-on down\|degraded` | `down` | `degraded` also alerts on `DEGRADED` devices. |
+| `--env-file` | `.env` | File with the Telegram settings. |
+| `--state-file` | `logs/netpulse-state.json` | Where the last status of each device is kept. |
+
 ### How a device is classified
 
 | Status | Meaning |
@@ -110,7 +148,8 @@ pytest
 
 The test suite runs offline: network checks are replaced with prepared results, ping parsing is
 tested against real Linux and macOS outputs, and TCP checks only use `127.0.0.1`. It covers inventory
-validation, ping parsing, the `UP`/`DEGRADED`/`DOWN` rules, JSON/CSV reports, logs and CLI exit codes.
+validation, ping parsing, the `UP`/`DEGRADED`/`DOWN` rules, JSON/CSV reports, logs, Telegram alerts
+(with the Bot API mocked) and CLI exit codes.
 
 ## Project structure
 
@@ -127,7 +166,7 @@ netpulse/
 
 - [x] ICMP, DNS and TCP checks
 - [x] JSON/CSV reports and structured logs
-- [ ] Telegram alerts
+- [x] Telegram alerts (only on status changes)
 - [ ] cron and Docker examples
 - [x] Tests (pytest)
 - [ ] GitHub Actions CI
