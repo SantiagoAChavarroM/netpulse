@@ -1,4 +1,8 @@
-"""Load and validate the YAML device inventory."""
+"""Load and validate the YAML device inventory.
+
+Every problem is reported as an InventoryError with a message that names the
+device, so a typo in the file is easy to find.
+"""
 
 from __future__ import annotations
 
@@ -13,8 +17,13 @@ class InventoryError(ValueError):
     """Raised when the inventory file is missing or invalid."""
 
 
+# ---------------------------------------------------------------- data
+
+
 @dataclass(frozen=True)
 class Defaults:
+    """Settings applied to every device."""
+
     timeout_seconds: float = 2.0
     ping_count: int = 3
 
@@ -24,7 +33,7 @@ class Device:
     name: str
     host: str
     ports: tuple[int, ...] = field(default_factory=tuple)
-    check_dns: bool = True
+    check_dns: bool = True  # resolve the name before the other checks
 
     @property
     def is_ip(self) -> bool:
@@ -37,6 +46,9 @@ class Inventory:
     devices: tuple[Device, ...]
 
 
+# ---------------------------------------------------------------- parsing
+
+
 def is_ip_address(value: str) -> bool:
     try:
         ipaddress.ip_address(value)
@@ -46,6 +58,7 @@ def is_ip_address(value: str) -> bool:
 
 
 def _parse_port(raw: object, device_name: str) -> int:
+    # bool is a subclass of int in Python, so `true` would pass as port 1.
     if isinstance(raw, bool) or not isinstance(raw, int):
         raise InventoryError(f"Device '{device_name}': port {raw!r} must be an integer")
     if not 1 <= raw <= 65535:
@@ -78,6 +91,7 @@ def parse_inventory(data: object) -> Inventory:
     if not isinstance(data, dict):
         raise InventoryError("Inventory must be a mapping with a 'devices' list")
 
+    # Optional "defaults" section.
     defaults_raw = data.get("defaults") or {}
     if not isinstance(defaults_raw, dict):
         raise InventoryError("'defaults' must be a mapping")
@@ -91,11 +105,13 @@ def parse_inventory(data: object) -> Inventory:
     if defaults.timeout_seconds <= 0 or defaults.ping_count < 1:
         raise InventoryError("'timeout_seconds' must be > 0 and 'ping_count' >= 1")
 
+    # Required "devices" list.
     devices_raw = data.get("devices")
     if not isinstance(devices_raw, list) or not devices_raw:
         raise InventoryError("Inventory needs a non-empty 'devices' list")
 
     devices = tuple(_parse_device(d, i) for i, d in enumerate(devices_raw))
+    # Names identify devices in logs, alert state and history, so they must be unique.
     names = [d.name for d in devices]
     duplicates = sorted({n for n in names if names.count(n) > 1})
     if duplicates:
@@ -109,7 +125,7 @@ def load_inventory(path: str | Path) -> Inventory:
     if not path.is_file():
         raise InventoryError(f"Inventory file not found: {path}")
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))  # safe_load never runs YAML tags
     except yaml.YAMLError as exc:
         raise InventoryError(f"Invalid YAML in {path}: {exc}") from exc
     return parse_inventory(data)

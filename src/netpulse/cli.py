@@ -1,4 +1,8 @@
-"""Command-line interface: `netpulse --inventory inventory.yaml`."""
+"""Command-line interface: `netpulse --inventory inventory.yaml`.
+
+Exit codes: 0 everything answered, 1 at least one device is DOWN,
+2 invalid inventory or arguments. Cron and CI can act on them.
+"""
 
 from __future__ import annotations
 
@@ -10,10 +14,12 @@ import time
 from . import __version__
 from .alerts import ALERT_LEVELS, LANGUAGES, AlertError, process_alerts
 from .checks import check_all
-from .inventory import InventoryError, load_inventory
+from .inventory import Inventory, InventoryError, load_inventory
 from .models import DOWN, DeviceResult
 from .storage.history import save_results
 from .storage.reports import log_results, setup_logging, write_reports
+
+# ---------------------------------------------------------------- terminal output
 
 
 def _fmt_ms(value: float | None) -> str:
@@ -21,6 +27,7 @@ def _fmt_ms(value: float | None) -> str:
 
 
 def format_table(results: list[DeviceResult]) -> str:
+    """Plain-text table, one row per device, columns sized to their content."""
     headers = ["DEVICE", "HOST", "STATUS", "PING", "LOSS", "DNS", "PORTS"]
     rows = []
     for r in results:
@@ -29,6 +36,7 @@ def format_table(results: list[DeviceResult]) -> str:
         loss = f"{r.ping.packet_loss_pct:g}%" if r.ping.sent else "-"
         rows.append([r.name, r.host, r.status, _fmt_ms(r.ping.avg_ms), loss, dns, ports])
 
+    # Each column is as wide as its longest value.
     widths = [max(len(str(x)) for x in col) for col in zip(headers, *rows, strict=True)]
 
     def join(cells: list[str]) -> str:
@@ -42,6 +50,9 @@ def format_table(results: list[DeviceResult]) -> str:
 def format_issues(results: list[DeviceResult]) -> str:
     lines = [f"- {r.name}: {'; '.join(r.issues)}" for r in results if r.issues]
     return "Issues:\n" + "\n".join(lines) if lines else "No issues found."
+
+
+# ---------------------------------------------------------------- arguments
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -99,13 +110,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_once(args: argparse.Namespace, inventory) -> int:
+# ---------------------------------------------------------------- running
+
+
+def run_once(args: argparse.Namespace, inventory: Inventory) -> int:
     """One full pass: checks, table, log, reports and alerts. Returns the exit code."""
     results = check_all(inventory.devices, inventory.defaults)
     print(format_table(results))
     print()
     print(format_issues(results))
 
+    # Outputs are independent: one failing never blocks the others.
     if not args.no_log:
         log_results(results, setup_logging(args.log_dir))
     if not args.no_db:
@@ -130,7 +145,7 @@ def run_once(args: argparse.Namespace, inventory) -> int:
     return 1 if any(r.status == DOWN for r in results) else 0
 
 
-def watch(args: argparse.Namespace, inventory, sleep=time.sleep, max_runs: int | None = None) -> int:
+def watch(args: argparse.Namespace, inventory: Inventory, sleep=time.sleep, max_runs: int | None = None) -> int:
     """Repeat run_once every --interval seconds until Ctrl+C (or SIGTERM in Docker)."""
     runs = 0
     try:

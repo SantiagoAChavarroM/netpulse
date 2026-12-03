@@ -38,15 +38,21 @@ def create_app(db_path: str | Path, lang: str = "en") -> FastAPI:
     )
     db_path = Path(db_path)
 
+    # Every endpoint takes the same ?range=1h|6h|24h|7d and turns it into unix times.
     def window(range_: str) -> tuple[int, int]:
         now = int(time.time())
         return now - RANGES_HOURS[range_] * 3600, now
 
     RangeParam = Query("24h", alias="range", pattern="^(" + "|".join(RANGES_HOURS) + ")$")
 
+    # ------------------------------------------------------------ page
+
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-store"})
+
+    # ------------------------------------------------------------ API
+    # A missing database means "no checks yet": return empty data, never create the file.
 
     @app.get("/api/config")
     def config() -> dict:
