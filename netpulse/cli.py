@@ -10,6 +10,7 @@ import time
 from . import __version__
 from .alerts import ALERT_LEVELS, LANGUAGES, AlertError, process_alerts
 from .checks import DOWN, DeviceResult, check_all
+from .history import save_results
 from .inventory import InventoryError, load_inventory
 from .report import log_results, setup_logging, write_reports
 
@@ -58,6 +59,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--log-dir", default="logs", help="folder for the run log (default: logs)")
     parser.add_argument("--no-log", action="store_true", help="do not write to the log file")
     parser.add_argument(
+        "--db", default="data/netpulse.db",
+        help="SQLite history used by the dashboard (default: data/netpulse.db)",
+    )
+    parser.add_argument("--no-db", action="store_true", help="do not save the results in the history")
+    parser.add_argument(
         "--alert", action="store_true",
         help="send a Telegram message when a device changes status (needs .env)",
     )
@@ -91,6 +97,11 @@ def run_once(args: argparse.Namespace, inventory) -> int:
 
     if not args.no_log:
         log_results(results, setup_logging(args.log_dir))
+    if not args.no_db:
+        try:
+            save_results(args.db, results)
+        except Exception as exc:  # the history is a bonus: never stop the checks for it
+            print(f"warning: history not saved: {exc}", file=sys.stderr)
     if args.report:
         formats = list(dict.fromkeys(args.report))  # keep order, drop repeats
         for path in write_reports(results, args.report_dir, formats):

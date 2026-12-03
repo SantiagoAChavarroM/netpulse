@@ -32,3 +32,9 @@ def sample_results():
         make_result(name="branch-fw", host="10.0.9.1", status="DOWN", reachable=False, loss=100.0,
                     ports=((443, "filtered"),), issues=["no reply", "port 443 filtered"]),
     ]
+
+
+@pytest.fixture(autouse=True)
+def work_in_tmp_dir(tmp_path, monkeypatch):
+    # Default paths (logs/, data/netpulse.db...) must never land in the project folder.
+    monkeypatch.chdir(tmp_path)

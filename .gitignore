@@ -11,3 +11,4 @@ reports/*
 inventory.yaml
 .DS_Store
 CLAUDE.md
+data/

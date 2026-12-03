@@ -8,10 +8,10 @@ RUN apt-get update \
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY netpulse ./netpulse
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[dashboard]"
 
 # Run as a normal user, not root.
-RUN useradd --create-home netpulse && mkdir -p logs reports && chown netpulse logs reports
+RUN useradd --create-home netpulse && mkdir -p logs reports data && chown netpulse logs reports data
 USER netpulse
 
 ENV PYTHONUNBUFFERED=1

@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetPulse</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23257de0'/><path d='M4 17h6l3-7 5 13 3-6h7' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --ring: rgba(11, 11, 11, 0.10);
+    --hover: rgba(11, 11, 11, 0.04);
+    --good: #0aac23;
+    --warning: #fbb315;
+    --critical: #dc3c3d;
+    --empty: #efefef;
+    --accent: #257de0;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --ring: rgba(255, 255, 255, 0.10);
+      --hover: rgba(255, 255, 255, 0.05);
+      --empty: #2a2a2a;
+      --accent: #338ced;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 20px 40px; }
+
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .logo { width: 34px; height: 34px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .subtitle { color: var(--ink-2); font-size: 13px; }
+  .live { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+  .live.stale .live-dot { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 25%, transparent); }
+
+  .filters { display: flex; gap: 12px; align-items: center; margin: 20px 0 16px; flex-wrap: wrap; }
+  .filters-label { color: var(--ink-2); font-size: 13px; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 2px; }
+  .seg button {
+    border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 13px;
+    padding: 5px 12px; border-radius: 6px; cursor: pointer;
+  }
+  .seg button:hover { background: var(--hover); color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
+  .seg button:focus-visible, .chart-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main { transition: opacity .2s; }
+  main.loading { opacity: .6; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 18px; }
+  .kpi .label { color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .kpi .value { font-size: 32px; font-weight: 650; letter-spacing: -0.02em; margin-top: 2px; }
+  .kpi .note { color: var(--ink-2); font-size: 12px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  .two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; }
+  @media (max-width: 960px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  h2 { font-size: 15px; margin: 0; }
+  .card-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .card-head .hint { color: var(--ink-2); font-size: 12px; }
+
+  /* status badge: icon + label, never color alone */
+  .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+  .status svg { flex: none; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--ink-2); font-weight: 500; font-size: 12px; padding: 0 10px 8px 0; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .name { font-weight: 600; }
+  .host { color: var(--ink-2); font-size: 12px; }
+  .table-scroll { overflow-x: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 12px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--ring); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .chip i { font-style: normal; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .reasons { margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: 12.5px; }
+  .reasons li + li { margin-top: 2px; }
+  .ok-text { color: var(--ink-2); font-size: 12.5px; }
+  .avail { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .meter { width: 64px; height: 6px; border-radius: 3px; background: var(--empty); overflow: hidden; flex: none; }
+  .meter > span { display: block; height: 100%; border-radius: 3px; }
+
+  /* charts */
+  .chart-box { position: relative; outline: none; }
+  .chart-box svg { display: block; width: 100%; overflow: visible; }
+  .axis text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; color: var(--ink-2); font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .line-key { width: 14px; height: 2px; border-radius: 1px; }
+  .legend .box-key { width: 10px; height: 10px; border-radius: 3px; }
+  .tooltip {
+    position: absolute; pointer-events: none; z-index: 5; min-width: 160px;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--ring);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .12); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+    opacity: 0; transition: opacity .08s;
+  }
+  .tooltip.show { opacity: 1; }
+  .tooltip .tt-title { color: var(--ink-2); margin-bottom: 4px; }
+  .tooltip .row { display: flex; align-items: center; gap: 8px; }
+  .tooltip .row + .row { margin-top: 2px; }
+  .tooltip .row b { font-variant-numeric: tabular-nums; min-width: 58px; }
+  .tooltip .row .k { width: 12px; height: 2px; border-radius: 1px; flex: none; }
+  .tooltip .row .who { color: var(--ink-2); }
+
+  .tl-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 10px; }
+  .tl-row + .tl-row { margin-top: 6px; }
+  .tl-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl-cells { display: flex; gap: 2px; height: 18px; }
+  .tl-cells span { flex: 1 1 0; border-radius: 2px; background: var(--empty); }
+  .tl-cells span:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+  .tl-axis { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; margin-top: 6px; color: var(--ink-2); font-size: 11px; }
+  .tl-axis div { display: flex; justify-content: space-between; }
+  @media (max-width: 600px) { .tl-row, .tl-axis { grid-template-columns: 90px minmax(0, 1fr); } }
+
+  .events { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }
+  .events li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--grid); }
+  .events li:last-child { border-bottom: 0; }
+  .ev-title { font-weight: 600; }
+  .ev-meta { color: var(--ink-2); font-size: 12px; }
+
+  .empty { color: var(--ink-2); padding: 18px 0; text-align: center; }
+  .empty code { background: var(--hover); padding: 1px 6px; border-radius: 4px; }
+  footer { margin-top: 20px; color: var(--ink-2); font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
+  footer a { color: inherit; }
+  .error { background: color-mix(in srgb, var(--critical) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--critical) 40%, transparent); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: none; }
+  .error.show { display: block; }
+
+  @media (forced-colors: active) {
+    .tl-cells span[data-s="DOWN"] { background: CanvasText; }
+    .tl-cells span[data-s="DEGRADED"] { background: GrayText; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 32 32"><path d="M3 17h7l3-8 5 15 3-7h8" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <h1>NetPulse</h1>
+      <div class="subtitle" data-t="subtitle"></div>
+    </div>
+    <div class="live" id="live" aria-live="polite"><span class="live-dot"></span><span id="live-text"></span></div>
+  </header>
+
+  <div class="filters">
+    <span class="filters-label" data-t="range"></span>
+    <div class="seg" role="group" id="ranges"></div>
+  </div>
+
+  <div class="error" id="error" role="alert"></div>
+
+  <main id="main">
+    <section class="kpis" id="kpis"></section>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-head"><h2 data-t="devicesTitle"></h2><span class="hint" data-t="devicesHint"></span></div>
+        <div class="table-scroll" id="devices"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2 data-t="timelineTitle"></h2><span class="hint" data-t="timelineHint"></span></div>
+        <div class="chart-box" id="timeline"></div>
+      </section>
+
+      <div class="two">
+        <section class="card">
+          <div class="card-head"><h2 data-t="latencyTitle"></h2><span class="hint" data-t="latencyHint"></span></div>
+          <div class="chart-box" id="latency" tabindex="0"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2 data-t="eventsTitle"></h2><span class="hint" data-t="eventsHint"></span></div>
+          <div id="events"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span id="version"></span>
+    <a href="/docs" data-t="api"></a>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+const TEXT = {
+  en: {
+    subtitle: "Network monitor: ping, DNS and TCP ports",
+    range: "Range",
+    ranges: { "1h": "1 h", "6h": "6 h", "24h": "24 h", "7d": "7 days" },
+    status: { UP: "Working", DEGRADED: "With problems", DOWN: "Down" },
+    kpiTotal: "Devices", kpiTotalNote: "in the selected range",
+    kpiNote: { UP: "everything answers", DEGRADED: "partially working", DOWN: "not answering" },
+    devicesTitle: "Devices", devicesHint: "latest check of each device",
+    cols: ["Status", "Device", "Latency", "Loss", "DNS", "Ports", "Availability", "What is happening"],
+    timelineTitle: "Status over time", timelineHint: "worst status in each time slice",
+    latencyTitle: "Latency (ping)", latencyHint: "milliseconds, lower is better",
+    eventsTitle: "Status changes", eventsHint: "newest first",
+    noData: "No data in this range yet. Run <code>netpulse --interval 300</code> or <code>docker compose up -d</code>.",
+    noEvents: "No status changes in this range.",
+    noLatency: "No ping answers in this range.",
+    noAnswer: "no answer", ok: "ok", fail: "fail", na: "n/a",
+    allGood: "Everything answers as expected.",
+    reasons: {
+      dns: "The name does not resolve (DNS failure).",
+      noPing: "Does not answer ping.",
+      noPingFw: "Does not answer ping, but its services do (firewall?).",
+      loss: (p) => `${p} % of packets lost.`,
+      closed: (p) => `Port ${p}: closed (nothing listening).`,
+      filtered: (p) => `Port ${p}: no answer (firewall or device off).`,
+      error: (p) => `Port ${p}: could not be tested.`,
+    },
+    ports: { open: "open", closed: "closed", filtered: "no answer", error: "error" },
+    lastCheck: (rel) => `Last check ${rel}`, noChecks: "No checks yet", updating: "updating every 30 s",
+    ago: { s: "just now", m: (n) => `${n} min ago`, h: (n) => `${n} h ago`, d: (n) => `${n} d ago` },
+    checksIn: (n) => `${n} checks`,
+    changed: (a, b) => `${a} → ${b}`,
+    noDataCell: "no data",
+    api: "REST API (docs)", version: (v) => `NetPulse ${v}`,
+    loadError: "Could not load data from the NetPulse API. Is the dashboard still running?",
+  },
+  es: {
+    subtitle: "Monitor de red: ping, DNS y puertos TCP",
+    range: "Periodo",
+    ranges: { "1h": "1 h", "6h": "6 h", "24h": "24 h", "7d": "7 días" },
+    status: { UP: "Funcionando", DEGRADED: "Con problemas", DOWN: "Caído" },
+    kpiTotal: "Equipos", kpiTotalNote: "en el periodo elegido",
+    kpiNote: { UP: "todo responde", DEGRADED: "funcionan a medias", DOWN: "no responden" },
+    devicesTitle: "Equipos", devicesHint: "última revisión de cada equipo",
+    cols: ["Estado", "Equipo", "Latencia", "Pérdida", "DNS", "Puertos", "Disponibilidad", "Qué está pasando"],
+    timelineTitle: "Estado en el tiempo", timelineHint: "peor estado en cada franja de tiempo",
+    latencyTitle: "Latencia (ping)", latencyHint: "milisegundos, menos es mejor",
+    eventsTitle: "Cambios de estado", eventsHint: "los más recientes primero",
+    noData: "Todavía no hay datos en este periodo. Ejecuta <code>netpulse --interval 300</code> o <code>docker compose up -d</code>.",
+    noEvents: "No hubo cambios de estado en este periodo.",
+    noLatency: "Ningún equipo respondió al ping en este periodo.",
+    noAnswer: "sin respuesta", ok: "ok", fail: "falla", na: "n/a",
+    allGood: "Todo responde como se espera.",
+    reasons: {
+      dns: "El nombre no existe o no se resuelve (falla de DNS).",
+      noPing: "No responde al ping.",
+      noPingFw: "No responde al ping, pero sus servicios sí (¿firewall?).",
+      loss: (p) => `Se perdió el ${p} % de los paquetes.`,
+      closed: (p) => `Puerto ${p}: cerrado (nada escuchando).`,
+      filtered: (p) => `Puerto ${p}: no contesta (firewall o equipo apagado).`,
+      error: (p) => `Puerto ${p}: no se pudo probar.`,
+    },
+    ports: { open: "abierto", closed: "cerrado", filtered: "no contesta", error: "error" },
+    lastCheck: (rel) => `Última revisión ${rel}`, noChecks: "Aún no hay revisiones", updating: "se actualiza cada 30 s",
+    ago: { s: "hace un momento", m: (n) => `hace ${n} min`, h: (n) => `hace ${n} h`, d: (n) => `hace ${n} d` },
+    checksIn: (n) => `${n} revisiones`,
+    changed: (a, b) => `${a} → ${b}`,
+    noDataCell: "sin datos",
+    api: "API REST (documentación)", version: (v) => `NetPulse ${v}`,
+    loadError: "No se pudieron cargar los datos de la API de NetPulse. ¿Sigue abierto el dashboard?",
+  },
+};
+
+const SERVICES = { 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP", 110: "POP3", 123: "NTP",
+  143: "IMAP", 161: "SNMP", 179: "BGP", 389: "LDAP", 443: "HTTPS", 445: "SMB", 830: "NETCONF", 993: "IMAPS",
+  1433: "SQL Server", 3306: "MySQL", 3389: "RDP", 5432: "PostgreSQL", 6379: "Redis", 8080: "HTTP-alt", 8443: "HTTPS-alt" };
+const STATUS_VAR = { UP: "--good", DEGRADED: "--warning", DOWN: "--critical" };
+const SVG_NS = "http://www.w3.org/2000/svg";
+const REFRESH_MS = 30000;
+
+let t = TEXT.en, lang = "en", range = localStorage.getItem("netpulse-range") || "24h";
+let lastData = null;
+
+// ------------------------------------------------------------------ helpers
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v; else if (k === "style") node.style.cssText = v; else node.setAttribute(k, v);
+  }
+  for (const c of children) if (c != null) node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return node;
+}
+function svg(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fmtNum = (v, digits = 1) => new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(v);
+const fmtMs = (v) => v == null ? t.noAnswer : `${fmtNum(v)} ms`;
+const portLabel = (p) => SERVICES[p] ? `${p} (${SERVICES[p]})` : String(p);
+
+function fmtTime(ts, withDate) {
+  const opts = withDate ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" };
+  return new Intl.DateTimeFormat(lang, opts).format(new Date(ts * 1000));
+}
+function relTime(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 60) return t.ago.s;
+  if (s < 3600) return t.ago.m(Math.round(s / 60));
+  if (s < 86400) return t.ago.h(Math.round(s / 3600));
+  return t.ago.d(Math.round(s / 86400));
+}
+
+function statusIcon(status, size = 16) {
+  // A different shape per status, so the state never depends on color alone.
+  const s = svg("svg", { width: size, height: size, viewBox: "0 0 16 16", "aria-hidden": "true" });
+  const fill = `var(${STATUS_VAR[status] || "--ink-2"})`;
+  if (status === "UP") {
+    s.append(svg("circle", { cx: 8, cy: 8, r: 7, fill }));
+    s.append(svg("path", { d: "M4.8 8.2l2.1 2.1 4.3-4.5", fill: "none", stroke: "#fff", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  } else if (status === "DEGRADED") {
+    s.append(svg("path", { d: "M8 1.5l7 12.5H1z", fill, "stroke-linejoin": "round" }));
+    s.append(svg("path", { d: "M8 6v4", stroke: "#0b0b0b", "stroke-width": 1.8, "stroke-linecap": "round" }));
+    s.append(svg("circle", { cx: 8, cy: 12, r: 1, fill: "#0b0b0b" }));
+  } else {
+    s.append(svg("rect", { x: 1, y: 1, width: 14, height: 14, rx: 3.5, fill }));
+    s.append(svg("path", { d: "M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4", stroke: "#fff", "stroke-width": 1.8, "stroke-linecap": "round" }));
+  }
+  return s;
+}
+const statusBadge = (status) => el("span", { class: "status" }, statusIcon(status), t.status[status] || status);
+
+function reasonsFor(d) {
+  if (d.dns === "fail") return [t.reasons.dns];
+  const out = [];
+  const ports = d.ports.map((p) => { const [port, state] = p.split(":"); return { port: +port, state }; });
+  const anyOpen = ports.some((p) => p.state === "open");
+  if (d.ping_ms == null) out.push(anyOpen ? t.reasons.noPingFw : t.reasons.noPing);
+  else if (d.loss_pct > 0) out.push(t.reasons.loss(fmtNum(d.loss_pct)));
+  for (const p of ports) if (p.state !== "open") out.push((t.reasons[p.state] || t.reasons.error)(portLabel(p.port)));
+  return out;
+}
+
+// Color follows the device (sorted by name), never its rank in a given range.
+let colorOrder = [];
+function seriesColor(name) {
+  if (!colorOrder.includes(name)) { colorOrder.push(name); colorOrder.sort(); }
+  return `var(--s${(colorOrder.indexOf(name) % 8) + 1})`;
+}
+
+// ------------------------------------------------------------------ tooltip
+function makeTooltip(container) {
+  const tip = el("div", { class: "tooltip", role: "status" });
+  container.append(tip);
+  return {
+    show(x, y, build) {
+      tip.replaceChildren(); build(tip); tip.classList.add("show");
+      const box = container.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      let left = x + 14; if (left + w > box.width) left = x - w - 14;
+      let top = y - h - 10; if (top < 0) top = y + 14;
+      tip.style.left = `${Math.max(0, left)}px`; tip.style.top = `${top}px`;
+    },
+    hide() { tip.classList.remove("show"); },
+  };
+}
+
+// ------------------------------------------------------------------ renderers
+function renderKpis(sum) {
+  const k = $("kpis"); k.replaceChildren();
+  k.append(el("div", { class: "card kpi" },
+    el("div", { class: "label" }, t.kpiTotal),
+    el("div", { class: "value" }, sum.devices.length),
+    el("div", { class: "note" }, t.kpiTotalNote)));
+  for (const s of ["UP", "DEGRADED", "DOWN"]) {
+    k.append(el("div", { class: "card kpi" },
+      el("div", { class: "label" }, statusIcon(s, 14), t.status[s]),
+      el("div", { class: "value" }, sum.totals[s] || 0),
+      el("div", { class: "note" }, t.kpiNote[s])));
+  }
+}
+
+function renderDevices(sum) {
+  const box = $("devices"); box.replaceChildren();
+  if (!sum.devices.length) { const e = el("div", { class: "empty" }); e.innerHTML = t.noData; box.append(e); return; }
+  const order = { DOWN: 0, DEGRADED: 1, UP: 2 };
+  const devices = [...sum.devices].sort((a, b) => (order[a.status] - order[b.status]) || a.name.localeCompare(b.name));
+  const head = el("tr", {}, ...t.cols.map((c) => el("th", {}, c)));
+  const body = devices.map((d) => {
+    const reasons = reasonsFor(d);
+    const ports = el("div", { class: "chips" }, ...d.ports.map((p) => {
+      const [port, state] = p.split(":");
+      const color = state === "open" ? "--good" : state === "closed" ? "--warning" : "--critical";
+      return el("span", { class: "chip", title: portLabel(+port) }, el("i", { style: `background:var(${color})` }), `${port} ${t.ports[state] || state}`);
+    }));
+    const pct = d.availability_pct;
+    const meterColor = pct == null ? "--ink-2" : pct >= 99 ? "--good" : pct >= 90 ? "--warning" : "--critical";
+    const avail = el("div", { class: "avail" },
+      el("div", { class: "meter", "aria-hidden": "true" }, el("span", { style: `width:${pct ?? 0}%;background:var(${meterColor})` })),
+      el("span", { class: "num" }, pct == null ? "–" : `${fmtNum(pct)} %`));
+    avail.title = t.checksIn(d.checks);
+    return el("tr", {},
+      el("td", {}, statusBadge(d.status)),
+      el("td", {}, el("div", { class: "name" }, d.name), el("div", { class: "host" }, d.host)),
+      el("td", { class: "num" }, fmtMs(d.ping_ms)),
+      el("td", { class: "num" }, d.loss_pct == null ? "–" : `${fmtNum(d.loss_pct)} %`),
+      el("td", {}, d.dns == null ? t.na : d.dns === "ok" ? t.ok : t.fail),
+      el("td", {}, d.ports.length ? ports : "–"),
+      el("td", {}, avail),
+      el("td", {}, reasons.length ? el("ul", { class: "reasons" }, ...reasons.map((r) => el("li", {}, r))) : el("span", { class: "ok-text" }, t.allGood)));
+  });
+  box.append(el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)));
+}
+
+function renderTimeline(tl) {
+  const box = $("timeline"); box.replaceChildren();
+  if (!tl.devices.length) { box.append(el("div", { class: "empty" }, t.noLatency)); return; }
+  const tip = makeTooltip(box);
+  const withDate = range === "7d";
+  const devices = [...tl.devices].sort((a, b) => a.name.localeCompare(b.name));
+  for (const d of devices) {
+    const cells = el("div", { class: "tl-cells" });
+    d.cells.forEach((s, i) => {
+      const cell = el("span", { "data-s": s || "" });
+      if (s) cell.style.background = `var(${STATUS_VAR[s]})`;
+      const from = tl.since + i * tl.bucket_seconds, to = from + tl.bucket_seconds;
+      cell.addEventListener("pointerenter", () => {
+        const r = cell.getBoundingClientRect(), b = box.getBoundingClientRect();
+        tip.show(r.left - b.left + r.width / 2, r.top - b.top, (n) => {
+          n.append(el("div", { class: "tt-title" }, `${fmtTime(from, withDate)} – ${fmtTime(to, withDate)}`));
+          n.append(el("div", { class: "row" }, s ? statusIcon(s, 12) : null, el("b", {}, s ? t.status[s] : t.noDataCell), el("span", { class: "who" }, d.name)));
+        });
+      });
+      cell.addEventListener("pointerleave", () => tip.hide());
+      cells.append(cell);
+    });
+    box.append(el("div", { class: "tl-row" }, el("div", { class: "tl-name", title: d.name }, d.name), cells));
+  }
+  const ticks = el("div");
+  for (let i = 0; i <= 4; i++) ticks.append(el("span", {}, fmtTime(tl.since + (tl.until - tl.since) * i / 4, withDate)));
+  box.append(el("div", { class: "tl-axis" }, el("span"), ticks));
+  box.append(el("div", { class: "legend" }, ...["UP", "DEGRADED", "DOWN"].map((s) =>
+    el("span", {}, el("span", { class: "box-key", style: `background:var(${STATUS_VAR[s]})` }), t.status[s])),
+    el("span", {}, el("span", { class: "box-key", style: "background:var(--empty)" }), t.noDataCell)));
+}
+
+function niceMax(v) {
+  if (v <= 0) return 10;
+  const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+
+function renderLatency(lat) {
+  const box = $("latency"); box.replaceChildren();
+  const series = lat.series.filter((s) => s.points.some((p) => p[1] != null)).sort((a, b) => a.name.localeCompare(b.name));
+  if (!series.length) { box.append(el("div", { class: "empty" }, t.noLatency)); return; }
+
+  const W = Math.max(320, box.clientWidth), H = 260, m = { l: 54, r: 12, t: 10, b: 26 };
+  const x0 = lat.since, x1 = lat.until;
+  const yMax = niceMax(Math.max(...series.flatMap((s) => s.points.map((p) => p[1] ?? 0))) * 1.1);
+  const X = (ts) => m.l + (ts - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = (v) => H - m.b - v / yMax * (H - m.t - m.b);
+  const withDate = range === "7d";
+
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": t.latencyTitle });
+  const axis = svg("g", { class: "axis" });
+  for (let i = 0; i <= 4; i++) {
+    const v = yMax * i / 4, y = Y(v);
+    axis.append(svg("line", { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: i === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+    const label = svg("text", { x: m.l - 8, y: y + 4, "text-anchor": "end" }); label.textContent = i === 4 ? `${fmtNum(v, 0)} ms` : fmtNum(v, 0); axis.append(label);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const ts = x0 + (x1 - x0) * i / 4;
+    const label = svg("text", { x: X(ts), y: H - 6, "text-anchor": i === 0 ? "start" : i === 4 ? "end" : "middle" });
+    label.textContent = fmtTime(ts, withDate); axis.append(label);
+  }
+  root.append(axis);
+
+  for (const s of series) {
+    const color = seriesColor(s.name);
+    let d = "", pen = false;
+    s.points.forEach((p, i) => {
+      if (p[1] == null) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`; pen = true;
+      const prev = s.points[i - 1], next = s.points[i + 1];
+      if ((!prev || prev[1] == null) && (!next || next[1] == null)) {
+        root.append(svg("circle", { cx: X(p[0]), cy: Y(p[1]), r: 4, fill: color, stroke: "var(--surface)", "stroke-width": 2 }));
+      }
+    });
+    if (d) root.append(svg("path", { d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  }
+
+  // crosshair + one tooltip listing every device at the hovered time
+  const times = [...new Set(series.flatMap((s) => s.points.map((p) => p[0])))].sort((a, b) => a - b);
+  const hair = svg("line", { y1: m.t, y2: H - m.b, stroke: "var(--ink-2)", "stroke-width": 1, visibility: "hidden" });
+  const dots = svg("g", { visibility: "hidden" });
+  root.append(hair, dots);
+  const hit = svg("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" });
+  root.append(hit);
+  box.append(root);
+  const tip = makeTooltip(box);
+  let current = -1;
+
+  function nearest(list, ts) {
+    let lo = 0, hi = list.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] < ts) lo = mid + 1; else hi = mid; }
+    if (lo > 0 && Math.abs(list[lo - 1] - ts) < Math.abs(list[lo] - ts)) lo--;
+    return lo;
+  }
+  function showAt(index) {
+    current = Math.max(0, Math.min(times.length - 1, index));
+    const ts = times[current], x = X(ts) * box.clientWidth / W;
+    hair.setAttribute("x1", X(ts)); hair.setAttribute("x2", X(ts)); hair.setAttribute("visibility", "visible");
+    dots.replaceChildren(); dots.setAttribute("visibility", "visible");
+    const tolerance = Math.max(90, (x1 - x0) / 400);
+    const rows = series.map((s) => {
+      const pts = s.points.map((p) => p[0]);
+      const p = s.points[nearest(pts, ts)];
+      const value = p && Math.abs(p[0] - ts) <= tolerance ? p : null;
+      if (value && value[1] != null) dots.append(svg("circle", { cx: X(value[0]), cy: Y(value[1]), r: 4, fill: seriesColor(s.name), stroke: "var(--surface)", "stroke-width": 2 }));
+      return { s, value };
+    }).filter((r) => r.value).sort((a, b) => (b.value[1] ?? -1) - (a.value[1] ?? -1));
+    tip.show(x, 40, (n) => {
+      n.append(el("div", { class: "tt-title" }, fmtTime(ts, true)));
+      for (const r of rows) n.append(el("div", { class: "row" },
+        el("span", { class: "k", style: `background:${seriesColor(r.s.name)}` }),
+        el("b", {}, fmtMs(r.value[1])), el("span", { class: "who" }, r.s.name)));
+    });
+  }
+  function hide() { hair.setAttribute("visibility", "hidden"); dots.setAttribute("visibility", "hidden"); tip.hide(); }
+  hit.addEventListener("pointermove", (e) => {
+    const r = root.getBoundingClientRect();
+    const ts = x0 + ((e.clientX - r.left) * W / r.width - m.l) / (W - m.l - m.r) * (x1 - x0);
+    showAt(nearest(times, ts));
+  });
+  hit.addEventListener("pointerleave", hide);
+  box.onkeydown = (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); showAt((current < 0 ? times.length : current) + (e.key === "ArrowRight" ? 1 : -1)); }
+    if (e.key === "Escape") hide();
+  };
+  box.onblur = hide;
+
+  box.append(el("div", { class: "legend" }, ...series.map((s) =>
+    el("span", {}, el("span", { class: "line-key", style: `background:${seriesColor(s.name)}` }), s.name))));
+}
+
+function renderEvents(ev) {
+  const box = $("events"); box.replaceChildren();
+  if (!ev.events.length) { box.append(el("div", { class: "empty" }, t.noEvents)); return; }
+  const withDate = range !== "1h";
+  box.append(el("ul", { class: "events" }, ...ev.events.map((e) => el("li", {},
+    statusIcon(e.to, 16),
+    el("div", {},
+      el("div", { class: "ev-title" }, `${e.name}: `, t.changed(t.status[e.from] || e.from, t.status[e.to] || e.to)),
+      el("div", { class: "ev-meta" }, `${fmtTime(e.ts, withDate)} · ${e.host}`))))));
+}
+
+function renderLive(sum) {
+  const live = $("live");
+  live.classList.toggle("stale", !sum.last_check_ts || Date.now() / 1000 - sum.last_check_ts > 900);
+  $("live-text").textContent = sum.last_check_ts ? `${t.lastCheck(relTime(sum.last_check_ts))} · ${t.updating}` : t.noChecks;
+}
+
+function renderAll() {
+  if (!lastData) return;
+  const [sum, lat, tl, ev] = lastData;
+  renderKpis(sum); renderDevices(sum); renderTimeline(tl); renderLatency(lat); renderEvents(ev); renderLive(sum);
+}
+
+// ------------------------------------------------------------------ data
+async function getJson(path) {
+  const res = await fetch(path, { cache: "no-store" });
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  return res.json();
+}
+
+async function load() {
+  $("main").classList.add("loading");
+  try {
+    const q = `?range=${range}`;
+    lastData = await Promise.all([getJson(`/api/summary${q}`), getJson(`/api/latency${q}`), getJson(`/api/timeline${q}&buckets=60`), getJson(`/api/events${q}`)]);
+    $("error").classList.remove("show");
+    renderAll();
+  } catch (err) {
+    console.error(err);
+    $("error").textContent = t.loadError; $("error").classList.add("show");
+  } finally {
+    $("main").classList.remove("loading");
+  }
+}
+
+function renderRanges(list) {
+  const seg = $("ranges"); seg.replaceChildren();
+  for (const r of list) {
+    const b = el("button", { type: "button", "aria-pressed": String(r === range) }, t.ranges[r] || r);
+    b.addEventListener("click", () => {
+      range = r; localStorage.setItem("netpulse-range", r);
+      for (const other of seg.children) other.setAttribute("aria-pressed", String(other === b));
+      load();
+    });
+    seg.append(b);
+  }
+}
+
+async function start() {
+  let config = { lang: "en", version: "", ranges: ["1h", "6h", "24h", "7d"] };
+  try { config = await getJson("/api/config"); } catch (err) { console.error(err); }
+  lang = TEXT[config.lang] ? config.lang : "en"; t = TEXT[lang];
+  document.documentElement.lang = lang;
+  if (!config.ranges.includes(range)) range = "24h";
+  document.querySelectorAll("[data-t]").forEach((n) => { n.textContent = t[n.dataset.t]; });
+  $("version").textContent = t.version(config.version);
+  renderRanges(config.ranges);
+  await load();
+  setInterval(load, REFRESH_MS);
+  setInterval(() => lastData && renderLive(lastData[0]), 15000);
+  let resizeTimer;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => lastData && renderLatency(lastData[1]), 150); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderAll);
+}
+start();
+</script>
+</body>
+</html>

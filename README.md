@@ -140,6 +140,40 @@ alert is retried on the next run; the checks and the exit code are not affected.
 | `--env-file` | `.env` | File with the Telegram settings. |
 | `--state-file` | `logs/netpulse-state.json` | Where the last status of each device is kept. |
 
+## Dashboard
+
+Every run is also stored in a SQLite history (`data/netpulse.db`, 30 days kept; `--no-db` to skip it).
+`netpulse-dashboard` serves a local web page and a REST API on top of that history:
+
+```bash
+pip install -e ".[dashboard]"
+netpulse --interval 300 &        # keep checking (or cron / Docker)
+netpulse-dashboard               # open http://127.0.0.1:8000
+```
+
+The page refreshes every 30 seconds and shows, for the last 1 h / 6 h / 24 h / 7 days:
+
+- **Counters** of devices working, with problems and down.
+- **Device table**: status, latency, packet loss, DNS, each port, availability in the range
+  and a plain-language explanation of what is wrong.
+- **Status over time**: one row per device, colored by the worst status in each time slice.
+- **Latency chart** with a crosshair tooltip (mouse or arrow keys).
+- **Status changes**: when each device went down or came back.
+
+Status is never shown by color alone (each one has its own icon and label), it follows the
+system light/dark theme, and the interface is in English or Spanish (`--lang es` or `NETPULSE_LANG`).
+
+REST API (interactive docs at `/docs`):
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/summary?range=24h` | Latest check of every device, availability and totals |
+| `GET /api/latency?range=24h` | Ping latency per device over time |
+| `GET /api/timeline?range=24h&buckets=60` | Worst status per device in each time slice |
+| `GET /api/events?range=24h` | Status changes, newest first |
+
+`range` is one of `1h`, `6h`, `24h`, `7d`.
+
 ## Running on a schedule
 
 ### Watch mode
@@ -165,11 +199,12 @@ See `deploy/crontab.example`.
 ### Docker
 
 The image is based on `python:3.13-slim`, adds `ping`, and runs as a non-root user.
-`docker compose` mounts your `inventory.yaml`, `logs/` and `reports/`, reads `.env`
-for Telegram, and restarts the container if it stops:
+`docker compose` starts two containers from it: the **monitor** (checks every 5 minutes,
+Telegram alerts) and the **dashboard** on `http://127.0.0.1:8000`. They share the `data/`
+history; your `inventory.yaml`, `logs/` and `reports/` are mounted from the project folder.
 
 ```bash
-docker compose up -d --build   # checks every 5 minutes in the background
+docker compose up -d --build   # monitor + dashboard in the background
 docker compose logs -f         # follow the output
 docker compose down            # stop (handles SIGTERM cleanly)
 ```
@@ -208,18 +243,19 @@ pytest
 The test suite runs offline: network checks are replaced with prepared results, ping parsing is
 tested against real Linux and macOS outputs, and TCP checks only use `127.0.0.1`. It covers inventory
 validation, ping parsing, the `UP`/`DEGRADED`/`DOWN` rules, JSON/CSV reports, logs, Telegram alerts
-(with the Bot API mocked) and CLI exit codes.
+(with the Bot API mocked), the SQLite history, the REST API and CLI exit codes.
 
 ## Project structure
 
 ```
 netpulse/
-├── netpulse/            # source code
+├── netpulse/            # source code (static/ holds the dashboard page)
 ├── tests/               # pytest tests
 ├── deploy/              # cron script and crontab example
 ├── Dockerfile
 ├── docker-compose.yml
 ├── inventory.example.yaml
+├── data/                # SQLite history (not committed)
 ├── logs/                # run logs (not committed)
 └── reports/             # JSON/CSV reports (not committed)
 ```
@@ -231,6 +267,7 @@ netpulse/
 - [x] Telegram alerts (only on status changes)
 - [x] Watch mode, cron script and Docker / docker compose
 - [x] Tests (pytest)
+- [x] SQLite history, REST API and web dashboard
 - [ ] GitHub Actions CI
 
 ## License

@@ -1,19 +1,35 @@
-# Run NetPulse continuously: checks every 5 minutes, Telegram alerts on changes.
-#   docker compose up -d --build     start in the background
+# NetPulse: the monitor checks every 5 minutes (Telegram alerts on changes)
+# and the dashboard shows the history at http://127.0.0.1:8000
+#   docker compose up -d --build     start both in the background
 #   docker compose logs -f           watch the output
 #   docker compose down              stop
+x-netpulse: &netpulse
+  build: .
+  image: netpulse:latest
+  restart: unless-stopped
+  environment:
+    TZ: America/Bogota   # change to your time zone
+  env_file:
+    - path: .env
+      required: false
+
 services:
-  netpulse:
-    build: .
-    image: netpulse:latest
-    restart: unless-stopped
-    environment:
-      TZ: America/Bogota   # change to your time zone
-    env_file:
-      - path: .env
-        required: false
+  monitor:
+    <<: *netpulse
     volumes:
       - ./inventory.yaml:/app/inventory.yaml:ro
       - ./logs:/app/logs
       - ./reports:/app/reports
+      - ./data:/app/data
     command: ["--inventory", "inventory.yaml", "--alert", "--interval", "300"]
+
+  dashboard:
+    <<: *netpulse
+    entrypoint: ["netpulse-dashboard"]
+    command: ["--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - ./data:/app/data:ro
+    ports:
+      - "127.0.0.1:8000:8000"   # only reachable from this computer
+    depends_on:
+      - monitor
