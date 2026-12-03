@@ -10,7 +10,6 @@ reports/*
 !reports/.gitkeep
 inventory.yaml
 .DS_Store
-CLAUDE.md
 data/
 build/
 dist/
