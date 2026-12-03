@@ -2,7 +2,7 @@ import csv
 import json
 import logging
 
-from netpulse.report import (
+from netpulse.storage.reports import (
     CSV_FIELDS, LOGGER_NAME, format_log_line, log_results, setup_logging, write_reports,
 )
 

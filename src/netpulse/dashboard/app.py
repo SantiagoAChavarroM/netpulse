@@ -21,10 +21,10 @@ try:
 except ImportError:  # pragma: no cover - shown only without the extra installed
     sys.exit('The dashboard needs FastAPI: pip install "netpulse[dashboard]"')
 
-from . import __version__
-from .alerts import LANGUAGES, alert_language
-from .models import DEGRADED, DOWN, UP
-from .history import device_summary, latency_series, status_events, timeline
+from .. import __version__
+from ..alerts import LANGUAGES, alert_language
+from ..models import DEGRADED, DOWN, UP
+from ..storage.history import device_summary, latency_series, status_events, timeline
 
 STATIC_DIR = Path(__file__).parent / "static"
 RANGES_HOURS = {"1h": 1, "6h": 6, "24h": 24, "7d": 168}
